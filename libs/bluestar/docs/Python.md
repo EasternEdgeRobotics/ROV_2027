@@ -2,10 +2,7 @@
 `python/bluestar.py` drives BlueStar through the rosbridge server its backend runs, so it needs roslibpy but no ROS install.
 
 ## Setup
-```sh
-pip install -r libs/bluestar/python/requirements.txt
-```
-With uv, skip the install and run the script with the requirements instead. uv keeps the packages cached between runs:
+Run the script with uv and the requirements. uv keeps the packages cached between runs:
 ```sh
 uv run --with-requirements libs/bluestar/python/requirements.txt my_script.py --host 192.168.137.211
 ```
@@ -15,6 +12,11 @@ uv run --with-requirements libs/bluestar/python/requirements.txt \
     --with-requirements libs/video/python/requirements.txt my_script.py
 ```
 On macOS, WHEP cameras then need `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` set, as in [the frame capture setup](../../video/docs/Python.md#setup). roslibpy alone needs nothing more.
+
+Without uv, install the requirements with pip:
+```sh
+pip install -r libs/bluestar/python/requirements.txt
+```
 
 Connect to BlueStar's ROS container at `192.168.137.211`, not the Pi itself at `192.168.137.200`. Do not run a script alongside the 2026 frontend, since both publish the pilot's input.
 

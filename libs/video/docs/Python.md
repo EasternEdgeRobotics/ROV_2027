@@ -11,14 +11,21 @@
 WHEP and RTSP sources read on a thread and keep only the newest frame, so `read()` never waits. While disconnected they return the no-signal image and reconnect every 3 seconds.
 
 ## Setup
-Make a venv and install the requirements:
+Run the script with uv and the requirements. uv keeps the packages cached between runs:
+```sh
+uv run --with-requirements libs/video/python/requirements.txt my_script.py
+```
+On macOS, set `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` first, or PyGObject cannot find Homebrew's GLib:
+```sh
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uv run --with-requirements libs/video/python/requirements.txt my_script.py
+```
+Without uv, make a venv and install the requirements. On macOS, make it from Homebrew's `python3`, which needs no variable:
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r libs/video/python/requirements.txt
 ```
-On macOS, make the venv from Homebrew's `python3`. With uv's own Python, PyGObject cannot find Homebrew's GLib unless `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` is set before Python starts.
 
-On Ubuntu, install GStreamer's introspection data and what pip needs to build PyGObject first:
+On Ubuntu, install GStreamer's introspection data and what PyGObject needs to build first:
 ```sh
 sudo apt install gstreamer1.0-plugins-bad gstreamer1.0-nice gir1.2-gst-plugins-base-1.0 gir1.2-gst-plugins-bad-1.0 \
     libgirepository-2.0-dev libcairo2-dev pkg-config python3-dev

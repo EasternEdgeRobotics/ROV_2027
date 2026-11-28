@@ -26,15 +26,16 @@ Every photo is saved as a TIFF in `Pictures/starstruck/<start time>/`. Print cop
 ## Lights
 StarStruck starts the program in `lights_command` and writes one brightness per line to its stdin, from 0 to 255. Closing stdin means StarStruck has quit. The levels for idle, the countdown blink and the flash are in Settings. After a quiet minute on the live view, the lights breathe slowly to catch the eye of people walking past.
 
-For BlueStar, use `scripts/lights.py`. It publishes to `/pilot_input` through the rosbridge server BlueStar's backend already runs. Install its requirements with `pip install -r scripts/requirements.txt`, then set the command in `starstruck_config.json`:
-```json
-"lights_command": ["python3", "/path/to/apps/starstruck/scripts/lights.py", "--host", "192.168.137.211"]
-```
-With uv, skip the install and let uv fetch the requirements:
+For BlueStar, use `scripts/lights.py`. It publishes to `/pilot_input` through the rosbridge server BlueStar's backend already runs. Set the command in `starstruck_config.json`:
 ```json
 "lights_command": ["uv", "run", "--with-requirements", "/path/to/libs/bluestar/python/requirements.txt", "/path/to/apps/starstruck/scripts/lights.py", "--host", "192.168.137.211"]
 ```
 The first start downloads the packages, so the lights can take a few seconds to come on.
+
+Without uv, install the requirements with `pip install -r scripts/requirements.txt` and run the script with `python3`:
+```json
+"lights_command": ["python3", "/path/to/apps/starstruck/scripts/lights.py", "--host", "192.168.137.211"]
+```
 
 The host is BlueStar's ROS container, not the Pi itself at `192.168.137.200`.
 Do not run it alongside the 2026 frontend, since both publish the pilot's input. It sends power 0, so the thrusters stay off.
@@ -49,10 +50,11 @@ For another vehicle, write a script that reads the same lines and point `lights_
    ```sh
    sudo lpadmin -p Selphy -E -v 'dnssd://...' -m everywhere
    ```
-3. Install the requirements with `pip install -r scripts/requirements.txt`, then start the watcher with the printer's name from `lpstat -p`:
+3. Start the watcher with the printer's name from `lpstat -p`:
    ```sh
-   python3 scripts/print_watcher.py Selphy
+   uv run --with-requirements scripts/requirements.txt scripts/print_watcher.py Selphy
    ```
+   Without uv, install the requirements with `pip install -r scripts/requirements.txt` and run it with `python3`.
 
 If the watcher is on another machine, share the print folder and pass it with `--dir`. A photo the printer cannot finish, for lack of paper or ink, waits in the CUPS queue until it is fixed, and the photos after it wait too.
 

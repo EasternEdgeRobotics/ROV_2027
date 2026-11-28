@@ -25,6 +25,13 @@ cmake --build build -j
 ```
 Dependencies per platform and every configure option are in [apps/frontend/docs/Building.md](apps/frontend/docs/Building.md). Each component keeps its own docs beside it, in a `docs/` folder of its own. The top-level `docs/` is for what belongs to no single component. There are no tests yet, so a change is checked by building and running the frontend.
 
+## Python
+Run Python through uv. Each script's packages are in the `requirements.txt` beside it, and uv fetches them per run, so there is no venv to set up:
+```sh
+uv run --with-requirements libs/bluestar/python/requirements.txt my_script.py
+```
+Pass `--with-requirements` once per file to combine libraries. Docs give the uv command first, with pip as the fallback. On macOS, anything that imports `frame_capture.py` needs `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`, or PyGObject under uv's Python cannot find Homebrew's GLib.
+
 ## Adding a second app
 A new app is a directory under `apps/` with its own `main.cpp`, a `CMakeLists.txt` that links `eer::app` and calls `eer_package_app()`, and one `add_subdirectory` line in the top-level `CMakeLists.txt`. `apps/frontend` is the example to copy.
 
