@@ -30,6 +30,12 @@ For BlueStar, use `scripts/lights.py`. It publishes to `/pilot_input` through th
 ```json
 "lights_command": ["python3", "/path/to/apps/starstruck/scripts/lights.py", "--host", "192.168.137.211"]
 ```
+With uv, skip the install and let uv fetch the requirements:
+```json
+"lights_command": ["uv", "run", "--with-requirements", "/path/to/libs/bluestar/python/requirements.txt", "/path/to/apps/starstruck/scripts/lights.py", "--host", "192.168.137.211"]
+```
+The first start downloads the packages, so the lights can take a few seconds to come on.
+
 The host is BlueStar's ROS container, not the Pi itself at `192.168.137.200`.
 Do not run it alongside the 2026 frontend, since both publish the pilot's input. It sends power 0, so the thrusters stay off.
 
