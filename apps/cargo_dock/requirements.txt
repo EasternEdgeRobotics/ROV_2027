@@ -1,0 +1,2 @@
+-r ../../libs/video/python/requirements.txt
+-r ../../libs/bluestar/python/requirements.txt

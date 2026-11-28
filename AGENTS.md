@@ -37,6 +37,8 @@ A new app is a directory under `apps/` with its own `main.cpp`, a `CMakeLists.tx
 
 Link `eer::video` only if the app shows cameras. That split is deliberate: an app without it builds with nothing but SDL, which is what would let a deck manager run on iOS.
 
+A Python app is a directory under `apps/` with its main script, a `requirements.txt` and a README. It is not built by CMake. An app that launches it does so through a command in its config, the way StarStruck runs its lights script. A script only one app uses stays in that app's `scripts/` folder instead.
+
 Code two apps both need goes in a library. Code only one app needs stays in that app.
 
 ## Complexity

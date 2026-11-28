@@ -45,7 +45,8 @@ Call `send()` at least once a second. The backend stops the thrusters after 2 se
 ## Fields
 | Field | |
 |---|---|
-| `surge`, `sway`, `heave`, `yaw`, `roll` | -1 to 1, at full power. BlueStar has no pitch |
+| `surge`, `sway`, `heave`, `yaw`, `roll` | -1 to 1, scaled by `power`. BlueStar has no pitch |
+| `power` | 0 to 1, scaling every axis, like the 2026 frontend's power slider. It starts at 1 |
 | `servo` | Four angles, 0 to 255. They start at 127 |
 | `led` | Two brightnesses, 0 to 255 |
 | `motor` | Two DC motor values, 0 to 255. 0 is off |

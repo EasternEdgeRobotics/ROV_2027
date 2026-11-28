@@ -49,6 +49,10 @@ class BlueStar:
         self.yaw = 0.0
         self.roll = 0.0
 
+        # 0 to 1, scaling every axis in the backend, like the 2026 frontend's
+        # power slider.
+        self.power = 1.0
+
         # 0 to 255.
         self.servo = [SERVO_REST] * 4
         self.led = [0, 0]
@@ -122,7 +126,7 @@ class BlueStar:
             "pitch": 0,
             "yaw": _axis(self.yaw),
             "roll": _axis(self.roll),
-            "power_multiplier": 100,
+            "power_multiplier": round(max(0.0, min(1.0, self.power)) * 100),
             "surge_multiplier": 100,
             "sway_multiplier": 100,
             "heave_multiplier": 100,
