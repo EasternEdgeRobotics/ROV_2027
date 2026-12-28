@@ -74,8 +74,8 @@ class GeneratorTests(unittest.TestCase):
     def test_invalid_node_and_bus_casing_rejected(self) -> None:
         for bad_node in ("nodea", "NODE_A", "NODE1"):
             data = {
-                "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-                "nodes": {bad_node: {"buses": ["BUS"]}, "NODEB": {"buses": ["BUS"]}},
+                "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+                "nodes": [{"name": bad_node, "buses": ["BUS"]}, {"name": "NODEB", "buses": ["BUS"]}],
                 "messages": [
                     {
                         "name": "M",
@@ -93,8 +93,8 @@ class GeneratorTests(unittest.TestCase):
         # Lowercase, underscore, or digit in bus name rejected.
         for bad_bus_name in ("tether", "INTERNAL_CAN", "BUS1"):
             bad_bus = {
-                "buses": {bad_bus_name: {"transport": "can", "max_frame_bytes": 8}},
-                "nodes": {"ECUA": {"buses": [bad_bus_name]}, "ECUB": {"buses": [bad_bus_name]}},
+                "buses": [{"name": bad_bus_name, "transport": "can", "max_frame_bytes": 8}],
+                "nodes": [{"name": "ECUA", "buses": [bad_bus_name]}, {"name": "ECUB", "buses": [bad_bus_name]}],
                 "messages": [
                     {
                         "name": "M",
@@ -111,8 +111,8 @@ class GeneratorTests(unittest.TestCase):
 
         # Bus and node cannot share the same name.
         same_name = {
-            "buses": {"TETHER": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"TETHER": {"buses": ["TETHER"]}, "ECUB": {"buses": ["TETHER"]}},
+            "buses": [{"name": "TETHER", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "TETHER", "buses": ["TETHER"]}, {"name": "ECUB", "buses": ["TETHER"]}],
             "messages": [
                 {
                     "name": "M",
@@ -127,10 +127,21 @@ class GeneratorTests(unittest.TestCase):
         with self.assertRaises(ir.SchemaError):
             parser.parse_network(same_name)
 
+        # Duplicate bus or node names in lists rejected.
+        dup_bus = _base_network()
+        dup_bus["buses"].append({"name": "INTERNALCAN", "transport": "can", "max_frame_bytes": 8})
+        with self.assertRaises(ir.SchemaError):
+            parser.parse_network(dup_bus)
+
+        dup_node = _base_network()
+        dup_node["nodes"].append({"name": "FRONTEND", "buses": ["TETHER"]})
+        with self.assertRaises(ir.SchemaError):
+            parser.parse_network(dup_node)
+
     def test_same_short_message_name_on_two_nodes_allowed(self) -> None:
         data = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"ECUA": {"buses": ["BUS"]}, "ECUB": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "ECUA", "buses": ["BUS"]}, {"name": "ECUB", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "Status",
@@ -158,8 +169,8 @@ class GeneratorTests(unittest.TestCase):
     def test_signal_and_message_name_collision_rejected(self) -> None:
         # Exact / case-insensitive collision caught by parser.
         data = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"ECUA": {"buses": ["BUS"]}, "ECUB": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "ECUA", "buses": ["BUS"]}, {"name": "ECUB", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "Status",
@@ -176,8 +187,8 @@ class GeneratorTests(unittest.TestCase):
 
         # Distinct identifiers (LedControl vs led_control) do not collide without CamelCase splitting.
         data2 = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"ECUA": {"buses": ["BUS"]}, "ECUB": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "ECUA", "buses": ["BUS"]}, {"name": "ECUB", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "LedControl",
@@ -195,8 +206,8 @@ class GeneratorTests(unittest.TestCase):
 
     def test_decimal_exact_bit_width_no_over_allocation(self) -> None:
         data = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -222,8 +233,8 @@ class GeneratorTests(unittest.TestCase):
 
     def test_non_integer_span_rounds_up_bits(self) -> None:
         data = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -251,8 +262,8 @@ class GeneratorTests(unittest.TestCase):
 
     def test_non_integer_default_discrete_inference_and_rejection(self) -> None:
         data = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -281,25 +292,95 @@ class GeneratorTests(unittest.TestCase):
             parser.parse_network(data)
 
     def test_multicast_fields_validation(self) -> None:
-        # Disallowed on CAN buses.
-        for field, val in (("multicast_group", "239.0.0.1"), ("port", 5000)):
+        # Nested UDP options work even when 'transport' is omitted (defaults to udp_multicast).
+        default_transport = _base_network()
+        del next(b for b in default_transport["buses"] if b["name"] == "TETHER")["transport"]
+        net = parser.parse_network(default_transport)
+        self.assertEqual(net.buses["TETHER"].transport, "udp_multicast")
+        self.assertEqual(net.buses["TETHER"].multicast_group, "239.255.42.1")
+        self.assertEqual(net.buses["TETHER"].port, 5000)
+
+        # Missing or null options rejected on UDP buses.
+        for mutate in (
+            lambda b: b.pop("options"),
+            lambda b: b.__setitem__("options", None),
+        ):
             data = _base_network()
-            data["buses"]["INTERNALCAN"][field] = val
+            mutate(next(b for b in data["buses"] if b["name"] == "TETHER"))
             with self.assertRaises(ir.SchemaError):
                 parser.parse_network(data)
 
-        # Required on udp_multicast buses.
+        # Missing required fields inside options rejected.
         for field in ("multicast_group", "port"):
             data = _base_network()
-            del data["buses"]["TETHER"][field]
+            del next(b for b in data["buses"] if b["name"] == "TETHER")["options"][field]
             with self.assertRaises(ir.SchemaError):
                 parser.parse_network(data)
+
+        # Invalid option values and unknown option keys rejected.
+        for bad_opts in (
+            {"multicast_group": "10.0.0.1", "port": 5000},
+            {"multicast_group": "not-an-ip", "port": 5000},
+            {"multicast_group": "239.255.42.1", "port": 0},
+            {"multicast_group": "239.255.42.1", "port": 65536},
+            {"multicast_group": "239.255.42.1", "port": True},
+            {"multicast_group": "239.255.42.1", "port": "5000"},
+            {"multicast_group": "239.255.42.1", "port": 5000, "ttl": 1},
+        ):
+            data = _base_network()
+            next(b for b in data["buses"] if b["name"] == "TETHER")["options"] = bad_opts
+            with self.assertRaises(ir.SchemaError, msg=f"Should reject options {bad_opts!r}"):
+                parser.parse_network(data)
+
+        # Legacy flat UDP keys rejected (both replacing options and alongside options).
+        for legacy_bus in (
+            {
+                "name": "TETHER",
+                "transport": "udp_multicast",
+                "multicast_group": "239.255.42.1",
+                "port": 5000,
+                "max_frame_bytes": 64,
+            },
+            {
+                "name": "TETHER",
+                "transport": "udp_multicast",
+                "multicast_group": "239.255.42.1",
+                "max_frame_bytes": 64,
+                "options": {"multicast_group": "239.255.42.1", "port": 5000},
+            },
+        ):
+            data = _base_network()
+            data["buses"][0] = legacy_bus
+            with self.assertRaises(ir.SchemaError):
+                parser.parse_network(data)
+
+        # Options and legacy UDP fields disallowed on CAN and CAN FD buses.
+        for transport in ("can", "can_fd"):
+            for field, val in (
+                ("options", {"multicast_group": "239.0.0.1", "port": 5000}),
+                ("options", {}),
+                ("multicast_group", "239.0.0.1"),
+                ("port", 5000),
+            ):
+                data = _base_network()
+                bus = next(b for b in data["buses"] if b["name"] == "INTERNALCAN")
+                bus["transport"] = transport
+                bus[field] = val
+                with self.assertRaises(ir.SchemaError, msg=f"Should reject {field} on {transport}"):
+                    parser.parse_network(data)
 
     def test_can_fd_flag_follows_bus_transport(self) -> None:
         # >8 byte message on udp_multicast only must NOT set CAN_FLAG_FD.
         udp_data = {
-            "buses": {"BUS": {"transport": "udp_multicast", "multicast_group": "239.255.0.1", "port": 5000, "max_frame_bytes": 64}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [
+                {
+                    "name": "BUS",
+                    "transport": "udp_multicast",
+                    "max_frame_bytes": 64,
+                    "options": {"multicast_group": "239.255.0.1", "port": 5000},
+                }
+            ],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -322,8 +403,8 @@ class GeneratorTests(unittest.TestCase):
 
         # Message on can_fd bus MUST set CAN_FLAG_FD.
         fd_data = {
-            "buses": {"BUS": {"transport": "can_fd", "max_frame_bytes": 64}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can_fd", "max_frame_bytes": 64}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -347,8 +428,15 @@ class GeneratorTests(unittest.TestCase):
 
     def test_64bit_signal_at_offset_1_roundtrips_in_generated_python(self) -> None:
         data = {
-            "buses": {"BUS": {"transport": "udp_multicast", "multicast_group": "239.255.0.1", "port": 5000, "max_frame_bytes": 64}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [
+                {
+                    "name": "BUS",
+                    "transport": "udp_multicast",
+                    "max_frame_bytes": 64,
+                    "options": {"multicast_group": "239.255.0.1", "port": 5000},
+                }
+            ],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -386,17 +474,17 @@ class GeneratorTests(unittest.TestCase):
 
     def test_single_3bus_hub_gateway_allowed(self) -> None:
         data = {
-            "buses": {
-                "BUSA": {"transport": "can", "max_frame_bytes": 8},
-                "BUSB": {"transport": "can", "max_frame_bytes": 8},
-                "BUSC": {"transport": "can", "max_frame_bytes": 8},
-            },
-            "nodes": {
-                "HUB": {"buses": ["BUSA", "BUSB", "BUSC"], "gateway": True},
-                "NA": {"buses": ["BUSA"]},
-                "NB": {"buses": ["BUSB"]},
-                "NC": {"buses": ["BUSC"]},
-            },
+            "buses": [
+                {"name": "BUSA", "transport": "can", "max_frame_bytes": 8},
+                {"name": "BUSB", "transport": "can", "max_frame_bytes": 8},
+                {"name": "BUSC", "transport": "can", "max_frame_bytes": 8},
+            ],
+            "nodes": [
+                {"name": "HUB", "buses": ["BUSA", "BUSB", "BUSC"], "gateway": True},
+                {"name": "NA", "buses": ["BUSA"]},
+                {"name": "NB", "buses": ["BUSB"]},
+                {"name": "NC", "buses": ["BUSC"]},
+            ],
             "messages": [
                 {
                     "name": "M",
@@ -417,22 +505,22 @@ class GeneratorTests(unittest.TestCase):
 
     def test_parallel_gateways_rejected(self) -> None:
         data = _base_network()
-        data["nodes"]["GWTWO"] = {"buses": ["TETHER", "INTERNALCAN"], "gateway": True}
+        data["nodes"].append({"name": "GWTWO", "buses": ["TETHER", "INTERNALCAN"], "gateway": True})
         with self.assertRaises(ir.SchemaError):
             parser.parse_network(data)
 
     def test_three_gateway_ring_rejected(self) -> None:
         data = {
-            "buses": {
-                "BUSA": {"transport": "can", "max_frame_bytes": 8},
-                "BUSB": {"transport": "can", "max_frame_bytes": 8},
-                "BUSC": {"transport": "can", "max_frame_bytes": 8},
-            },
-            "nodes": {
-                "GA": {"buses": ["BUSA", "BUSB"], "gateway": True},
-                "GB": {"buses": ["BUSB", "BUSC"], "gateway": True},
-                "GC": {"buses": ["BUSC", "BUSA"], "gateway": True},
-            },
+            "buses": [
+                {"name": "BUSA", "transport": "can", "max_frame_bytes": 8},
+                {"name": "BUSB", "transport": "can", "max_frame_bytes": 8},
+                {"name": "BUSC", "transport": "can", "max_frame_bytes": 8},
+            ],
+            "nodes": [
+                {"name": "GA", "buses": ["BUSA", "BUSB"], "gateway": True},
+                {"name": "GB", "buses": ["BUSB", "BUSC"], "gateway": True},
+                {"name": "GC", "buses": ["BUSC", "BUSA"], "gateway": True},
+            ],
             "messages": [
                 {
                     "name": "M",
@@ -449,17 +537,17 @@ class GeneratorTests(unittest.TestCase):
 
     def test_two_hop_gateway_rejected(self) -> None:
         data = {
-            "buses": {
-                "BUSA": {"transport": "can", "max_frame_bytes": 8},
-                "BUSB": {"transport": "can", "max_frame_bytes": 8},
-                "BUSC": {"transport": "can", "max_frame_bytes": 8},
-            },
-            "nodes": {
-                "GA": {"buses": ["BUSA", "BUSB"], "gateway": True},
-                "GB": {"buses": ["BUSB", "BUSC"], "gateway": True},
-                "SRC": {"buses": ["BUSA"]},
-                "DST": {"buses": ["BUSC"]},
-            },
+            "buses": [
+                {"name": "BUSA", "transport": "can", "max_frame_bytes": 8},
+                {"name": "BUSB", "transport": "can", "max_frame_bytes": 8},
+                {"name": "BUSC", "transport": "can", "max_frame_bytes": 8},
+            ],
+            "nodes": [
+                {"name": "GA", "buses": ["BUSA", "BUSB"], "gateway": True},
+                {"name": "GB", "buses": ["BUSB", "BUSC"], "gateway": True},
+                {"name": "SRC", "buses": ["BUSA"]},
+                {"name": "DST", "buses": ["BUSC"]},
+            ],
             "messages": [
                 {
                     "name": "M",
@@ -512,13 +600,13 @@ class GeneratorTests(unittest.TestCase):
 
     def test_gateway_with_single_bus_rejected(self) -> None:
         data = _base_network()
-        data["nodes"]["FRONTEND"]["gateway"] = True
+        next(n for n in data["nodes"] if n["name"] == "FRONTEND")["gateway"] = True
         with self.assertRaises(ir.SchemaError):
             parser.parse_network(data)
 
     def test_duplicate_bus_in_node_rejected(self) -> None:
         data = _base_network()
-        data["nodes"]["FRONTEND"]["buses"] = ["TETHER", "TETHER"]
+        next(n for n in data["nodes"] if n["name"] == "FRONTEND")["buses"] = ["TETHER", "TETHER"]
         with self.assertRaises(ir.SchemaError):
             parser.parse_network(data)
 
@@ -548,7 +636,7 @@ class GeneratorTests(unittest.TestCase):
 
         # Bus named 'COUNT' -> EER_BUS_COUNT collision in C emitter (allowed in parser & Python)
         data = _base_network()
-        data["buses"]["COUNT"] = {"transport": "can", "max_frame_bytes": 8}
+        data["buses"].append({"name": "COUNT", "transport": "can", "max_frame_bytes": 8})
         net = parser.parse_network(data)
         with self.assertRaises(ir.SchemaError):
             emitters.CEmitter().emit_network(net)
@@ -595,8 +683,15 @@ class GeneratorTests(unittest.TestCase):
         # Unpack overflow: min=0, max=2^64-1, res=2 -> raw_max=2^63 -> raw_max*2 = 2^64 > uint64.
         # Valid in parser & Python (arbitrary precision ints), rejected by C emitter.
         bad = {
-            "buses": {"BUS": {"transport": "udp_multicast", "multicast_group": "239.255.0.1", "port": 5000, "max_frame_bytes": 64}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [
+                {
+                    "name": "BUS",
+                    "transport": "udp_multicast",
+                    "max_frame_bytes": 64,
+                    "options": {"multicast_group": "239.255.0.1", "port": 5000},
+                }
+            ],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -624,8 +719,15 @@ class GeneratorTests(unittest.TestCase):
 
         # Valid uint64 with offset > INT64_MAX must emit UINT64_C (never INT64_C).
         good = {
-            "buses": {"BUS": {"transport": "udp_multicast", "multicast_group": "239.255.0.1", "port": 5000, "max_frame_bytes": 64}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [
+                {
+                    "name": "BUS",
+                    "transport": "udp_multicast",
+                    "max_frame_bytes": 64,
+                    "options": {"multicast_group": "239.255.0.1", "port": 5000},
+                }
+            ],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -697,8 +799,8 @@ class GeneratorTests(unittest.TestCase):
 
         # Continuous resolution underflowing IEEE-754 double to 0.0 rejected by C & Python emitters
         tiny = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -733,8 +835,8 @@ class GeneratorTests(unittest.TestCase):
     def test_float_fallback_and_53bit_rounding(self) -> None:
         # Wide span (-2e38..2e38) exceeds FLT_MAX on (max - offset) -> must promote to double in C.
         wide = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -762,8 +864,8 @@ class GeneratorTests(unittest.TestCase):
 
         # 53-bit continuous signal in Python must not round odd integers >= 2^52 up by 1.
         hi53 = {
-            "buses": {"BUS": {"transport": "can_fd", "max_frame_bytes": 64}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can_fd", "max_frame_bytes": 64}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -846,8 +948,8 @@ class GeneratorTests(unittest.TestCase):
     def test_explicit_start_bit_and_length_bytes(self) -> None:
         # Explicit gapped start_bits + padded DLC=8 roundtrip cleanly.
         data = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"A": {"buses": ["BUS"]}, "B": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "B", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -902,7 +1004,7 @@ class GeneratorTests(unittest.TestCase):
 
         # Non-DLC length_bytes (e.g. 9) rejected.
         bad_dlc = json.loads(json.dumps(data))
-        bad_dlc["buses"]["BUS"] = {"transport": "can_fd", "max_frame_bytes": 64}
+        bad_dlc["buses"][0] = {"name": "BUS", "transport": "can_fd", "max_frame_bytes": 64}
         bad_dlc["messages"][0]["length_bytes"] = 9
         with self.assertRaises(ir.SchemaError):
             parser.parse_network(bad_dlc)
@@ -910,19 +1012,24 @@ class GeneratorTests(unittest.TestCase):
     def test_edge_cases_schema_and_validation_fixes(self) -> None:
         # 1. Duplicate (multicast_group, port) across two udp_multicast buses rejected.
         dup_mc = _base_network()
-        dup_mc["buses"]["EXTRA"] = {
-            "transport": "udp_multicast",
-            "multicast_group": "239.255.42.1",
-            "port": 5000,
-            "max_frame_bytes": 64,
-        }
+        dup_mc["buses"].append(
+            {
+                "name": "EXTRA",
+                "transport": "udp_multicast",
+                "max_frame_bytes": 64,
+                "options": {
+                    "multicast_group": "239.255.42.1",
+                    "port": 5000,
+                },
+            }
+        )
         with self.assertRaises(ir.SchemaError):
             parser.parse_network(dup_mc)
 
         # 2. Continuous span (max - offset) overflowing double rejected by C & Python emitters.
         span_ovf = {
-            "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
-            "nodes": {"A": {"buses": ["BUS"]}, "C": {"buses": ["BUS"]}},
+            "buses": [{"name": "BUS", "transport": "can", "max_frame_bytes": 8}],
+            "nodes": [{"name": "A", "buses": ["BUS"]}, {"name": "C", "buses": ["BUS"]}],
             "messages": [
                 {
                     "name": "M",
@@ -1030,7 +1137,7 @@ class GeneratorTests(unittest.TestCase):
     def test_enum_validation_rules(self) -> None:
         # Single-member enum uses 1 bit and defaults to its only member.
         single = _base_network()
-        single.setdefault("enums", {})["OnlyOne"] = {"ONLY": 0}
+        single.setdefault("enums", []).append({"name": "OnlyOne", "values": {"ONLY": 0}})
         single["messages"][0]["signals"].append(
             {"name": "only_sig", "rx_nodes": ["ROVCORE"], "enum": "OnlyOne", "mia_ms": 2000}
         )
@@ -1050,7 +1157,7 @@ class GeneratorTests(unittest.TestCase):
 
         # Numeric fields alongside enum rejected.
         bad = _base_network()
-        bad.setdefault("enums", {})["Mode"] = {"A": 0, "B": 1}
+        bad.setdefault("enums", []).append({"name": "Mode", "values": {"A": 0, "B": 1}})
         bad["messages"][0]["signals"].append(
             {"name": "mode", "rx_nodes": ["ROVCORE"], "enum": "Mode", "min": 0, "mia_ms": 2000}
         )
@@ -1060,7 +1167,7 @@ class GeneratorTests(unittest.TestCase):
         # Unknown default member or non-string default rejected.
         for bad_default in ("NOPE", 0):
             bad = _base_network()
-            bad.setdefault("enums", {})["Mode"] = {"A": 0, "B": 1}
+            bad.setdefault("enums", []).append({"name": "Mode", "values": {"A": 0, "B": 1}})
             bad["messages"][0]["signals"].append(
                 {
                     "name": "mode",
@@ -1075,48 +1182,48 @@ class GeneratorTests(unittest.TestCase):
 
         # Duplicate values, negative values, > INT32_MAX, and case-colliding members rejected.
         for bad_enums in (
-            {"Mode": {"A": 0, "B": 0}},
-            {"Mode": {"A": -1, "B": 0}},
-            {"Mode": {"A": 0, "B": (1 << 31)}},
-            {"Mode": {"A": 0, "a": 1}},
-            {"Mode": {"A": 0}, "mode": {"B": 1}},
-            {"Empty": {}},
+            [{"name": "Mode", "values": {"A": 0, "B": 0}}],
+            [{"name": "Mode", "values": {"A": -1, "B": 0}}],
+            [{"name": "Mode", "values": {"A": 0, "B": (1 << 31)}}],
+            [{"name": "Mode", "values": {"A": 0, "a": 1}}],
+            [{"name": "Mode", "values": {"A": 0}}, {"name": "mode", "values": {"B": 1}}],
+            [{"name": "Empty", "values": {}}],
         ):
             bad = _base_network()
-            bad.setdefault("enums", {}).update(bad_enums)
+            bad.setdefault("enums", []).extend(bad_enums)
             with self.assertRaises(ir.SchemaError):
                 parser.parse_network(bad)
 
         # Reserved C/Python enum name and member collisions rejected by respective emitters.
         c_col = _base_network()
-        c_col.setdefault("enums", {})["Bus"] = {"A": 0, "B": 1}
+        c_col.setdefault("enums", []).append({"name": "Bus", "values": {"A": 0, "B": 1}})
         net_col = parser.parse_network(c_col)
         with self.assertRaises(ir.SchemaError):
             emitters.CEmitter().emit_network(net_col)
         with self.assertRaises(ir.SchemaError):
             emitters.PythonEmitter().emit_network(net_col)
 
-        for c_bad_enums in (
-            {"Tx": {"MSG_COUNT": 0}},
-            {"CAN_FLAG": {"FD": 0}},
-            {"MSG_ID": {"FRONTEND_LEDCONTROL": 0}},
-            {"SIG_MIN": {"FRONTEND_LED_1_BRIGHTNESS": 0}},
+        for c_bad_enum in (
+            {"name": "Tx", "values": {"MSG_COUNT": 0}},
+            {"name": "CAN_FLAG", "values": {"FD": 0}},
+            {"name": "MSG_ID", "values": {"FRONTEND_LEDCONTROL": 0}},
+            {"name": "SIG_MIN", "values": {"FRONTEND_LED_1_BRIGHTNESS": 0}},
         ):
             bad_c = _base_network()
-            bad_c.setdefault("enums", {}).update(c_bad_enums)
+            bad_c.setdefault("enums", []).append(c_bad_enum)
             with self.assertRaises(ir.SchemaError):
                 emitters.CEmitter().emit_network(parser.parse_network(bad_c))
 
-        for py_bad_enums in (
-            {"Mode": {"mro": 0}},
-            {"Mode": {"value": 0}},
-            {"math": {"A": 0}},
-            {"int": {"A": 0}},
-            {"MSG_ID_FRONTEND_LEDCONTROL": {"A": 0}},
-            {"SIG_MIN_FRONTEND_LED_1_BRIGHTNESS": {"A": 0}},
+        for py_bad_enum in (
+            {"name": "Mode", "values": {"mro": 0}},
+            {"name": "Mode", "values": {"value": 0}},
+            {"name": "math", "values": {"A": 0}},
+            {"name": "int", "values": {"A": 0}},
+            {"name": "MSG_ID_FRONTEND_LEDCONTROL", "values": {"A": 0}},
+            {"name": "SIG_MIN_FRONTEND_LED_1_BRIGHTNESS", "values": {"A": 0}},
         ):
             bad_py = _base_network()
-            bad_py.setdefault("enums", {}).update(py_bad_enums)
+            bad_py.setdefault("enums", []).append(py_bad_enum)
             with self.assertRaises(ir.SchemaError):
                 emitters.PythonEmitter().emit_network(parser.parse_network(bad_py))
 

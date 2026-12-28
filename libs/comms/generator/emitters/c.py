@@ -358,60 +358,72 @@ class CEmitter(Emitter):
         self._emit_msg_enum(w, "eer_comms_tx_msg_t", "EER_TX", tx_msgs)
         self._emit_msg_enum(w, "eer_comms_rx_msg_t", "EER_RX", rx_msgs)
 
-        with w.block("typedef struct {", "} eer_comms_node_t;"):
-            w.line("eer_comms_tx_t     tx;")
-            w.line("eer_comms_rx_t     rx;")
-            w.line("eer_comms_rx_mia_t rx_mia;")
-            w.line(f"uint8_t            tx_counter[{max(1, len(tx_msgs))}];")
-            w.line(f"eer_rx_meta_t      rx_meta[{max(1, len(rx_msgs))}];")
+        w.raw(
+            f"""
+            typedef struct {{
+                eer_comms_tx_t     tx;
+                eer_comms_rx_t     rx;
+                eer_comms_rx_mia_t rx_mia;
+                uint8_t            tx_counter[{max(1, len(tx_msgs))}];
+                eer_rx_meta_t      rx_meta[{max(1, len(rx_msgs))}];
+            }} eer_comms_node_t;
+            """
+        )
         w.line()
 
     def _emit_header(self, net: NetworkIR, node_name: str) -> str:
         node = net.require_node(node_name)
         w = CodeWriter()
-        w.lines(
-            [
-                f"// Generated from comms schema for node '{node_name}'. Do not edit.",
-                "#pragma once",
-                "",
-                "#include <eer/comms/frame.h>",
-                "",
-                "#include <stdbool.h>",
-                "#include <stddef.h>",
-                "#include <stdint.h>",
-                "",
-                "#ifdef __cplusplus",
-                'extern "C" {',
-                "#endif",
-                "",
-                f'#define EER_COMMS_NODE_NAME "{node_name}"',
-                "",
-            ]
+        w.raw(
+            f"""
+            // Generated from comms schema for node '{node_name}'. Do not edit.
+            #pragma once
+
+            #include <eer/comms/frame.h>
+
+            #include <stdbool.h>
+            #include <stddef.h>
+            #include <stdint.h>
+
+            #ifdef __cplusplus
+            extern "C" {{
+            #endif
+
+            #define EER_COMMS_NODE_NAME "{node_name}"
+            """
         )
+        w.line()
 
         self._emit_header_enums(w, net, node_name)
         self._emit_header_macros(w, net, node_name)
         self._emit_header_structs(w, net, node_name)
 
-        w.lines(
-            [
-                "void eer_comms_init(eer_comms_node_t* node);",
-                "bool eer_comms_tx_frame(",
-                "    eer_comms_node_t* node,",
-                "    eer_comms_tx_msg_t msg,",
-                "    eer_can_frame_t* out_frame);",
-                "bool eer_comms_rx_frame(",
-                "    eer_comms_node_t* node,",
-                "    eer_bus_t src_bus,",
-                "    const eer_can_frame_t* frame,",
-                "    uint64_t now_ms);",
-                "void eer_comms_eval_mia(eer_comms_node_t* node, uint64_t now_ms);",
-            ]
+        w.raw(
+            """
+            void eer_comms_init(eer_comms_node_t* node);
+            bool eer_comms_tx_frame(
+                eer_comms_node_t* node,
+                eer_comms_tx_msg_t msg,
+                eer_can_frame_t* out_frame);
+            bool eer_comms_rx_frame(
+                eer_comms_node_t* node,
+                eer_bus_t src_bus,
+                const eer_can_frame_t* frame,
+                uint64_t now_ms);
+            void eer_comms_eval_mia(eer_comms_node_t* node, uint64_t now_ms);
+            """
         )
         if node.gateway:
             w.line("uint32_t eer_comms_gateway_mask(eer_bus_t src_bus, uint32_t can_id);")
 
-        w.lines(["", "#ifdef __cplusplus", "}", "#endif"])
+        w.line()
+        w.raw(
+            """
+            #ifdef __cplusplus
+            }
+            #endif
+            """
+        )
         return w.render()
 
     def _emit_pack_bits(self, w: CodeWriter, start_bit: int, bits: int, use_64: bool) -> None:
@@ -595,11 +607,15 @@ class CEmitter(Emitter):
             else "const eer_comms_tx_t* tx, eer_can_frame_t* out_frame"
         )
         with w.block(f"static void pack_{m_enum.lower()}({sig_params}) {{", "}"):
-            w.line(f"out_frame->can_id = EER_MSG_ID_{m_enum};")
-            w.line(f"out_frame->len = EER_MSG_LEN_{m_enum};")
-            w.line(f"out_frame->flags = {'EER_CAN_FLAG_FD' if is_can_fd else '0u'};")
-            w.line("out_frame->reserved = 0u;")
-            w.line(f"memset(out_frame->data, 0, EER_MSG_LEN_{m_enum});")
+            w.raw(
+                f"""
+                out_frame->can_id = EER_MSG_ID_{m_enum};
+                out_frame->len = EER_MSG_LEN_{m_enum};
+                out_frame->flags = {'EER_CAN_FLAG_FD' if is_can_fd else '0u'};
+                out_frame->reserved = 0u;
+                memset(out_frame->data, 0, EER_MSG_LEN_{m_enum});
+                """
+            )
             if msg.e2e_counter:
                 ctr_byte = 1 if msg.e2e_checksum else 0
                 ctr_bits = "8..11" if msg.e2e_checksum else "0..3"
@@ -634,6 +650,24 @@ class CEmitter(Emitter):
                     self._emit_unpack_signal(w, net, sig)
         w.line()
 
+    def _emit_gateway_bus_case(
+        self,
+        w: CodeWriter,
+        src_bus: str,
+        by_id: dict[int, tuple[str, ...]],
+        msg_by_id: dict[int, MessageIR],
+    ) -> None:
+        with w.block(f"case EER_BUS_{src_bus.upper()}:"):
+            with w.block("switch (can_id) {", "}"):
+                for cid, dsts in sorted(by_id.items()):
+                    m_enum = msg_by_id[cid].name.upper()
+                    with w.block(f"case EER_MSG_ID_{m_enum}:"):
+                        w.line(f"mask = {self._bus_mask(dsts)};")
+                        w.line("break;")
+                with w.block("default:"):
+                    w.line("break;")
+            w.line("break;")
+
     def _emit_gateway_mask(self, w: CodeWriter, net: NetworkIR, node_name: str) -> None:
         gw_routes = net.gateway_routes(node_name)
         msg_by_id = {m.can_id: m for m in net.messages}
@@ -646,17 +680,7 @@ class CEmitter(Emitter):
             else:
                 with w.block("switch (src_bus) {", "}"):
                     for src_bus, by_id in gw_routes.items():
-                        src_enum = src_bus.upper()
-                        with w.block(f"case EER_BUS_{src_enum}:"):
-                            with w.block("switch (can_id) {", "}"):
-                                for cid, dsts in sorted(by_id.items()):
-                                    m_enum = msg_by_id[cid].name.upper()
-                                    with w.block(f"case EER_MSG_ID_{m_enum}:"):
-                                        w.line(f"mask = {self._bus_mask(dsts)};")
-                                        w.line("break;")
-                                with w.block("default:"):
-                                    w.line("break;")
-                            w.line("break;")
+                        self._emit_gateway_bus_case(w, src_bus, by_id, msg_by_id)
                     with w.block("default:"):
                         w.line("break;")
             w.line("return mask;")
@@ -718,6 +742,41 @@ class CEmitter(Emitter):
             w.line("return ok;")
         w.line()
 
+    def _emit_rx_case(self, w: CodeWriter, msg: MessageIR, node_name: str) -> None:
+        m_enum = msg.name.upper()
+        expected_bus = msg.rx_arrival_bus[node_name].upper()
+        with w.block(f"case EER_MSG_ID_{m_enum}:"):
+            with w.block(
+                f"if ((src_bus == EER_BUS_{expected_bus}) && (frame->len == EER_MSG_LEN_{m_enum})) {{",
+                "}",
+            ):
+                checks: list[str] = []
+                if msg.e2e_checksum:
+                    w.line(
+                        f"uint8_t expected_crc = eer_crc8_sae_j1850("
+                        f"EER_MSG_CRC_SEED_{m_enum}, frame->can_id, "
+                        f"&frame->data[1], (uint16_t)(frame->len - 1u));"
+                    )
+                    checks.append("(frame->data[0] == expected_crc)")
+                if msg.e2e_counter:
+                    ctr_byte = 1 if msg.e2e_checksum else 0
+                    w.line(f"uint8_t counter = (uint8_t)(frame->data[{ctr_byte}] & 0x0Fu);")
+                    w.line(
+                        f"bool counter_ok = (!node->rx_meta[EER_RX_{m_enum}].received) || "
+                        f"(counter != node->rx_meta[EER_RX_{m_enum}].last_counter);"
+                    )
+                    checks.append("counter_ok")
+                if checks:
+                    with w.block(f"if ({' && '.join(checks)}) {{", "}"):
+                        w.line(f"unpack_{m_enum.lower()}(node, frame);")
+                        w.line(f"rx_msg = EER_RX_{m_enum};")
+                        if msg.e2e_counter:
+                            w.line("rx_counter = counter;")
+                else:
+                    w.line(f"unpack_{m_enum.lower()}(node, frame);")
+                    w.line(f"rx_msg = EER_RX_{m_enum};")
+            w.line("break;")
+
     def _emit_rx_frame_fn(self, w: CodeWriter, rx_msgs: tuple[MessageIR, ...], node_name: str) -> None:
         w.line("// Unpack a standard-ID frame if it arrived on the expected bus with exact length.")
         with w.block(
@@ -725,11 +784,15 @@ class CEmitter(Emitter):
             "}",
         ):
             if not rx_msgs:
-                w.line("(void)node;")
-                w.line("(void)src_bus;")
-                w.line("(void)frame;")
-                w.line("(void)now_ms;")
-                w.line("return false;")
+                w.raw(
+                    """
+                    (void)node;
+                    (void)src_bus;
+                    (void)frame;
+                    (void)now_ms;
+                    return false;
+                    """
+                )
             else:
                 has_counter_rx = any(m.e2e_counter for m in rx_msgs)
                 w.line("eer_comms_rx_msg_t rx_msg = EER_RX_MSG_COUNT;")
@@ -742,39 +805,7 @@ class CEmitter(Emitter):
                 ):
                     with w.block("switch (frame->can_id) {", "}"):
                         for msg in rx_msgs:
-                            m_enum = msg.name.upper()
-                            expected_bus = msg.rx_arrival_bus[node_name].upper()
-                            with w.block(f"case EER_MSG_ID_{m_enum}:"):
-                                with w.block(
-                                    f"if ((src_bus == EER_BUS_{expected_bus}) && (frame->len == EER_MSG_LEN_{m_enum})) {{",
-                                    "}",
-                                ):
-                                    checks: list[str] = []
-                                    if msg.e2e_checksum:
-                                        w.line(
-                                            f"uint8_t expected_crc = eer_crc8_sae_j1850("
-                                            f"EER_MSG_CRC_SEED_{m_enum}, frame->can_id, "
-                                            f"&frame->data[1], (uint16_t)(frame->len - 1u));"
-                                        )
-                                        checks.append("(frame->data[0] == expected_crc)")
-                                    if msg.e2e_counter:
-                                        ctr_byte = 1 if msg.e2e_checksum else 0
-                                        w.line(f"uint8_t counter = (uint8_t)(frame->data[{ctr_byte}] & 0x0Fu);")
-                                        w.line(
-                                            f"bool counter_ok = (!node->rx_meta[EER_RX_{m_enum}].received) || "
-                                            f"(counter != node->rx_meta[EER_RX_{m_enum}].last_counter);"
-                                        )
-                                        checks.append("counter_ok")
-                                    if checks:
-                                        with w.block(f"if ({' && '.join(checks)}) {{", "}"):
-                                            w.line(f"unpack_{m_enum.lower()}(node, frame);")
-                                            w.line(f"rx_msg = EER_RX_{m_enum};")
-                                            if msg.e2e_counter:
-                                                w.line("rx_counter = counter;")
-                                    else:
-                                        w.line(f"unpack_{m_enum.lower()}(node, frame);")
-                                        w.line(f"rx_msg = EER_RX_{m_enum};")
-                                w.line("break;")
+                            self._emit_rx_case(w, msg, node_name)
                         with w.block("default:"):
                             w.line("break;")
                 w.line()

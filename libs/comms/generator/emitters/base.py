@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from decimal import Decimal
 import math
 from pathlib import Path
+import textwrap
 
 from ..ir import MessageIR, NetworkIR, SchemaError, SignalIR
 
@@ -25,6 +26,11 @@ class CodeWriter:
     def lines(self, items: Iterable[str]) -> None:
         for item in items:
             self.line(item)
+
+    def raw(self, text: str) -> None:
+        """Emit a dedented multi-line block at the current indentation level."""
+        for line in textwrap.dedent(text).strip("\n").splitlines():
+            self.line(line)
 
     @contextmanager
     def block(self, header: str, footer: str = "") -> Generator[None, None, None]:

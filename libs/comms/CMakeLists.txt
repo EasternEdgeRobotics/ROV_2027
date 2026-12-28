@@ -32,6 +32,8 @@ target_include_directories(eer_comms_frame INTERFACE c/include)
 set(EER_COMMS_GEN_DEPS
   ${CMAKE_CURRENT_SOURCE_DIR}/generator/__init__.py
   ${CMAKE_CURRENT_SOURCE_DIR}/generator/ir.py
+  ${CMAKE_CURRENT_SOURCE_DIR}/generator/schema.py
+  ${CMAKE_CURRENT_SOURCE_DIR}/generator/routing.py
   ${CMAKE_CURRENT_SOURCE_DIR}/generator/parser.py
   ${CMAKE_CURRENT_SOURCE_DIR}/generator/cli.py
   ${CMAKE_CURRENT_SOURCE_DIR}/generator/emitters/__init__.py

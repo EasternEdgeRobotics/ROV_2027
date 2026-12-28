@@ -1,25 +1,30 @@
 {
-    "buses": {
-        "FD": {
+    "buses": [
+        {
+            "name": "FD",
             "transport": "can_fd",
             "max_frame_bytes": 64
         },
-        "BUSB": {
+        {
+            "name": "BUSB",
             "transport": "can",
             "max_frame_bytes": 8
         },
-        "BUSC": {
+        {
+            "name": "BUSC",
             "transport": "can",
             "max_frame_bytes": 8
         }
-    },
-    "nodes": {
-        "EDGEALPHA": {
+    ],
+    "nodes": [
+        {
+            "name": "EDGEALPHA",
             "buses": [
                 "FD"
             ]
         },
-        "EDGEHUB": {
+        {
+            "name": "EDGEHUB",
             "buses": [
                 "FD",
                 "BUSB",
@@ -27,33 +32,44 @@
             ],
             "gateway": true
         },
-        "EDGESINK": {
+        {
+            "name": "EDGESINK",
             "buses": [
                 "BUSB"
             ]
         },
-        "EDGELEAF": {
+        {
+            "name": "EDGELEAF",
             "buses": [
                 "BUSC"
             ]
         }
-    },
-    "enums": {
-        "ArmState": {
-            "DISARMED": 0,
-            "ARMED": 1,
-            "FAULT": 2
+    ],
+    "enums": [
+        {
+            "name": "ArmState",
+            "values": {
+                "DISARMED": 0,
+                "ARMED": 1,
+                "FAULT": 2
+            }
         },
-        "FaultCode": {
-            "NONE": 0,
-            "OVERCURRENT": 2,
-            "OVERTEMP": 10
+        {
+            "name": "FaultCode",
+            "values": {
+                "NONE": 0,
+                "OVERCURRENT": 2,
+                "OVERTEMP": 10
+            }
         },
-        "NonZeroMode": {
-            "START": 1,
-            "STOP": 2
+        {
+            "name": "NonZeroMode",
+            "values": {
+                "START": 1,
+                "STOP": 2
+            }
         }
-    },
+    ],
     "messages": [
         {
             "name": "Types",
