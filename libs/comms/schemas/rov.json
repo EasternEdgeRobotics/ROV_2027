@@ -1,0 +1,385 @@
+{
+    "buses": [
+        {
+            "name": "TETHER",
+            "transport": "udp_multicast",
+            "max_frame_bytes": 64,
+            "options": {
+                "multicast_group": "239.255.42.1",
+                "port": 5000
+            }
+        },
+        {
+            "name": "INTERNALCAN",
+            "transport": "can",
+            "max_frame_bytes": 8
+        },
+        {
+            "name": "SENSORCAN",
+            "transport": "can",
+            "max_frame_bytes": 8
+        }
+    ],
+    "nodes": [
+        {
+            "name": "FRONTEND",
+            "buses": [
+                "TETHER"
+            ]
+        },
+        {
+            "name": "ROVCORE",
+            "buses": [
+                "TETHER",
+                "INTERNALCAN",
+                "SENSORCAN"
+            ],
+            "gateway": true
+        },
+        {
+            "name": "ESCBOARD",
+            "buses": [
+                "INTERNALCAN"
+            ]
+        },
+        {
+            "name": "POWERBOARD",
+            "buses": [
+                "INTERNALCAN"
+            ]
+        },
+        {
+            "name": "SENSORBOARD",
+            "buses": [
+                "SENSORCAN"
+            ]
+        },
+        {
+            "name": "MANIPULATOR",
+            "buses": [
+                "SENSORCAN"
+            ]
+        }
+    ],
+    "enums": [
+        {
+            "name": "ArmState",
+            "values": {
+                "DISARMED": 0,
+                "ARMED": 1,
+                "FAULT": 2
+            }
+        },
+        {
+            "name": "DriveMode",
+            "values": {
+                "MANUAL": 0,
+                "DEPTH_HOLD": 1,
+                "STABILIZE": 2,
+                "AUTONOMOUS": 3
+            }
+        },
+        {
+            "name": "FaultCode",
+            "values": {
+                "NONE": 0,
+                "UNDER_VOLTAGE": 1,
+                "OVER_CURRENT": 2,
+                "OVER_TEMP": 3,
+                "COMMS_TIMEOUT": 4
+            }
+        }
+    ],
+    "messages": [
+        {
+            "name": "LedControl",
+            "tx_node": "FRONTEND",
+            "buses": [
+                "TETHER"
+            ],
+            "id": "0x100",
+            "period_ms": 500,
+            "signals": [
+                {
+                    "name": "led_1_brightness",
+                    "rx_nodes": [
+                        "ROVCORE"
+                    ],
+                    "min": 0,
+                    "max": 255,
+                    "default": 0,
+                    "mia_ms": 2000
+                },
+                {
+                    "name": "led_2_brightness",
+                    "rx_nodes": [
+                        "ROVCORE"
+                    ],
+                    "min": 0,
+                    "max": 255,
+                    "default": 0,
+                    "mia_ms": 2000
+                }
+            ]
+        },
+        {
+            "name": "PilotInput",
+            "tx_node": "FRONTEND",
+            "buses": [
+                "TETHER"
+            ],
+            "id": "0x101",
+            "period_ms": 20,
+            "e2e": {
+                "counter": true,
+                "checksum": true,
+                "checksum_seed": "0xA5"
+            },
+            "signals": [
+                {
+                    "name": "pilot_surge",
+                    "rx_nodes": [
+                        "ROVCORE"
+                    ],
+                    "min": -1.0,
+                    "max": 1.0,
+                    "resolution": 0.0005,
+                    "default": 0.0,
+                    "mia_ms": 200
+                },
+                {
+                    "name": "pilot_sway",
+                    "rx_nodes": [
+                        "ROVCORE"
+                    ],
+                    "min": -1.0,
+                    "max": 1.0,
+                    "resolution": 0.0005,
+                    "default": 0.0,
+                    "mia_ms": 200
+                },
+                {
+                    "name": "pilot_heave",
+                    "rx_nodes": [
+                        "ROVCORE"
+                    ],
+                    "min": -1.0,
+                    "max": 1.0,
+                    "resolution": 0.0005,
+                    "default": 0.0,
+                    "mia_ms": 200
+                },
+                {
+                    "name": "pilot_yaw",
+                    "rx_nodes": [
+                        "ROVCORE"
+                    ],
+                    "min": -1.0,
+                    "max": 1.0,
+                    "resolution": 0.0005,
+                    "default": 0.0,
+                    "mia_ms": 200
+                },
+                {
+                    "name": "pilot_roll",
+                    "rx_nodes": [
+                        "ROVCORE"
+                    ],
+                    "min": -1.0,
+                    "max": 1.0,
+                    "resolution": 0.0005,
+                    "default": 0.0,
+                    "mia_ms": 200
+                }
+            ]
+        },
+        {
+            "name": "VehicleCommand",
+            "tx_node": "FRONTEND",
+            "buses": [
+                "TETHER",
+                "INTERNALCAN",
+                "SENSORCAN"
+            ],
+            "id": "0x102",
+            "period_ms": 100,
+            "e2e": {
+                "counter": true,
+                "checksum": true,
+                "checksum_seed": "0x3C"
+            },
+            "signals": [
+                {
+                    "name": "arm_cmd",
+                    "rx_nodes": [
+                        "ROVCORE",
+                        "ESCBOARD",
+                        "POWERBOARD",
+                        "MANIPULATOR"
+                    ],
+                    "enum": "ArmState",
+                    "default": "DISARMED",
+                    "mia_ms": 500
+                },
+                {
+                    "name": "drive_mode_cmd",
+                    "rx_nodes": [
+                        "ROVCORE",
+                        "ESCBOARD",
+                        "SENSORBOARD"
+                    ],
+                    "enum": "DriveMode",
+                    "default": "MANUAL",
+                    "mia_ms": 500
+                },
+                {
+                    "name": "estop",
+                    "rx_nodes": [
+                        "ROVCORE",
+                        "ESCBOARD",
+                        "POWERBOARD",
+                        "SENSORBOARD",
+                        "MANIPULATOR"
+                    ],
+                    "min": 0,
+                    "max": 1,
+                    "default": 0,
+                    "mia_ms": 500
+                }
+            ]
+        },
+        {
+            "name": "PowerTelemetry",
+            "tx_node": "ROVCORE",
+            "buses": [
+                "TETHER"
+            ],
+            "id": "0x200",
+            "period_ms": 100,
+            "length_bytes": 8,
+            "signals": [
+                {
+                    "name": "bus_voltage",
+                    "rx_nodes": [
+                        "FRONTEND"
+                    ],
+                    "min": 0.0,
+                    "max": 60.0,
+                    "resolution": 0.01,
+                    "default": 0.0,
+                    "unit": "V",
+                    "mia_ms": 500
+                },
+                {
+                    "name": "bus_current",
+                    "rx_nodes": [
+                        "FRONTEND"
+                    ],
+                    "min": 0.0,
+                    "max": 100.0,
+                    "resolution": 0.01,
+                    "default": 0.0,
+                    "unit": "A",
+                    "mia_ms": 500
+                },
+                {
+                    "name": "depth",
+                    "rx_nodes": [
+                        "FRONTEND"
+                    ],
+                    "min": -5.0,
+                    "max": 50.0,
+                    "resolution": 0.01,
+                    "default": 0.0,
+                    "unit": "m",
+                    "mia_ms": 500
+                }
+            ]
+        },
+        {
+            "name": "SystemStatus",
+            "tx_node": "ROVCORE",
+            "buses": [
+                "TETHER"
+            ],
+            "id": "0x201",
+            "period_ms": 100,
+            "signals": [
+                {
+                    "name": "arm_state",
+                    "rx_nodes": [
+                        "FRONTEND"
+                    ],
+                    "enum": "ArmState",
+                    "default": "DISARMED",
+                    "mia_ms": 500
+                },
+                {
+                    "name": "drive_mode",
+                    "rx_nodes": [
+                        "FRONTEND"
+                    ],
+                    "enum": "DriveMode",
+                    "default": "MANUAL",
+                    "mia_ms": 500
+                },
+                {
+                    "name": "fault_code",
+                    "rx_nodes": [
+                        "FRONTEND"
+                    ],
+                    "enum": "FaultCode",
+                    "default": "NONE",
+                    "mia_ms": 500
+                }
+            ]
+        },
+        {
+            "name": "EscTelemetry",
+            "tx_node": "ESCBOARD",
+            "buses": [
+                "INTERNALCAN",
+                "TETHER"
+            ],
+            "id": "0x300",
+            "period_ms": 50,
+            "signals": [
+                {
+                    "name": "rpm",
+                    "rx_nodes": [
+                        "ROVCORE",
+                        "FRONTEND"
+                    ],
+                    "min": -10000,
+                    "max": 10000,
+                    "default": 0,
+                    "unit": "rpm",
+                    "mia_ms": 250
+                }
+            ]
+        },
+        {
+            "name": "EscDebug",
+            "tx_node": "ESCBOARD",
+            "buses": [
+                "INTERNALCAN"
+            ],
+            "id": "0x301",
+            "period_ms": 50,
+            "signals": [
+                {
+                    "name": "phase_current",
+                    "rx_nodes": [
+                        "ROVCORE"
+                    ],
+                    "min": 0.0,
+                    "max": 100.0,
+                    "resolution": 0.01,
+                    "default": 0.0,
+                    "unit": "A",
+                    "mia_ms": 250
+                }
+            ]
+        }
+    ]
+}

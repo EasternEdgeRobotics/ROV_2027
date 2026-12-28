@@ -1,0 +1,239 @@
+{
+    "buses": [
+        {
+            "name": "FD",
+            "transport": "can_fd",
+            "max_frame_bytes": 64
+        },
+        {
+            "name": "BUSB",
+            "transport": "can",
+            "max_frame_bytes": 8
+        },
+        {
+            "name": "BUSC",
+            "transport": "can",
+            "max_frame_bytes": 8
+        }
+    ],
+    "nodes": [
+        {
+            "name": "EDGEALPHA",
+            "buses": [
+                "FD"
+            ]
+        },
+        {
+            "name": "EDGEHUB",
+            "buses": [
+                "FD",
+                "BUSB",
+                "BUSC"
+            ],
+            "gateway": true
+        },
+        {
+            "name": "EDGESINK",
+            "buses": [
+                "BUSB"
+            ]
+        },
+        {
+            "name": "EDGELEAF",
+            "buses": [
+                "BUSC"
+            ]
+        }
+    ],
+    "enums": [
+        {
+            "name": "ArmState",
+            "values": {
+                "DISARMED": 0,
+                "ARMED": 1,
+                "FAULT": 2
+            }
+        },
+        {
+            "name": "FaultCode",
+            "values": {
+                "NONE": 0,
+                "OVERCURRENT": 2,
+                "OVERTEMP": 10
+            }
+        },
+        {
+            "name": "NonZeroMode",
+            "values": {
+                "START": 1,
+                "STOP": 2
+            }
+        }
+    ],
+    "messages": [
+        {
+            "name": "Types",
+            "tx_node": "EDGEALPHA",
+            "buses": [
+                "FD"
+            ],
+            "id": "0x100",
+            "period_ms": 20,
+            "e2e": {
+                "counter": true
+            },
+            "signals": [
+                {
+                    "name": "flag",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "min": 0,
+                    "max": 1,
+                    "default": 1,
+                    "mia_ms": 100
+                },
+                {
+                    "name": "unaligned_u64",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "min": 0,
+                    "max": 18446744073709551615,
+                    "default": 42,
+                    "mia_ms": 100
+                },
+                {
+                    "name": "signed_i64",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "min": -9223372036854775808,
+                    "max": 9223372036854775807,
+                    "default": -100,
+                    "mia_ms": 100
+                },
+                {
+                    "name": "fine_double",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "min": -1000.0,
+                    "max": 1000.0,
+                    "resolution": 0.00001,
+                    "default": 12.5,
+                    "mia_ms": 100
+                },
+                {
+                    "name": "stepped",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "min": 0,
+                    "max": 255,
+                    "resolution": 2,
+                    "default": 10,
+                    "mia_ms": 100
+                },
+                {
+                    "name": "offset_lt_min",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "min": 10,
+                    "max": 100,
+                    "offset": 0,
+                    "resolution": 5,
+                    "default": 25,
+                    "mia_ms": 100
+                },
+                {
+                    "name": "arm_state",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "enum": "ArmState",
+                    "default": "DISARMED",
+                    "mia_ms": 100
+                },
+                {
+                    "name": "fault_code",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "enum": "FaultCode",
+                    "default": "OVERCURRENT",
+                    "mia_ms": 100
+                },
+                {
+                    "name": "non_zero_mode",
+                    "rx_nodes": [
+                        "EDGEHUB"
+                    ],
+                    "enum": "NonZeroMode",
+                    "mia_ms": 100
+                }
+            ]
+        },
+        {
+            "name": "ChecksumOnly",
+            "tx_node": "EDGEHUB",
+            "buses": [
+                "FD"
+            ],
+            "id": "0x200",
+            "period_ms": 20,
+            "e2e": {
+                "checksum": true
+            },
+            "signals": [
+                {
+                    "name": "hi_offset_u64",
+                    "rx_nodes": [
+                        "EDGEALPHA"
+                    ],
+                    "min": 9223372036854775818,
+                    "max": 9223372036854775918,
+                    "default": 9223372036854775850,
+                    "mia_ms": 100
+                },
+                {
+                    "name": "hub_arm_state",
+                    "rx_nodes": [
+                        "EDGEALPHA"
+                    ],
+                    "enum": "ArmState",
+                    "default": "ARMED",
+                    "start_bit": 16,
+                    "mia_ms": 100
+                }
+            ]
+        },
+        {
+            "name": "Fanout",
+            "tx_node": "EDGEALPHA",
+            "buses": [
+                "FD",
+                "BUSB",
+                "BUSC"
+            ],
+            "id": "0x300",
+            "period_ms": 50,
+            "length_bytes": 8,
+            "signals": [
+                {
+                    "name": "val",
+                    "rx_nodes": [
+                        "EDGESINK",
+                        "EDGELEAF"
+                    ],
+                    "min": 0,
+                    "max": 255,
+                    "default": 7,
+                    "start_bit": 16,
+                    "mia_ms": 200
+                }
+            ]
+        }
+    ]
+}
