@@ -27,9 +27,9 @@ int main(void) {
     CHECK(hub.rx.EDGEALPHA_flag == true);
     CHECK(hub.rx.EDGEALPHA_unaligned_u64 == UINT64_C(42));
     CHECK(hub.rx.EDGEALPHA_signed_i64 == INT64_C(-100));
-    CHECK(hub.rx.EDGEALPHA_arm_state == EER_ARM_STATE_DISARMED);
-    CHECK(hub.rx.EDGEALPHA_fault_code == EER_FAULT_CODE_OVERCURRENT);
-    CHECK(hub.rx.EDGEALPHA_non_zero_mode == EER_NON_ZERO_MODE_START);
+    CHECK(hub.rx.EDGEALPHA_arm_state == EER_ARMSTATE_DISARMED);
+    CHECK(hub.rx.EDGEALPHA_fault_code == EER_FAULTCODE_OVERCURRENT);
+    CHECK(hub.rx.EDGEALPHA_non_zero_mode == EER_NONZEROMODE_START);
 
     // 3. Unpack a valid counter-only E2E EDGEALPHA_Types frame (counter=1, flag=false, enums=FAULT/OVERTEMP/STOP).
     eer_can_frame_t frame;
@@ -49,9 +49,9 @@ int main(void) {
     CHECK(hub.rx.EDGEALPHA_unaligned_u64 == UINT64_C(0));
     CHECK(hub.rx.EDGEALPHA_signed_i64 == (-INT64_C(9223372036854775807) - 1));
     CHECK(fabs(hub.rx.EDGEALPHA_fine_double - (-1000.0)) < 1e-9);
-    CHECK(hub.rx.EDGEALPHA_arm_state == EER_ARM_STATE_FAULT);
-    CHECK(hub.rx.EDGEALPHA_fault_code == EER_FAULT_CODE_OVERTEMP);
-    CHECK(hub.rx.EDGEALPHA_non_zero_mode == EER_NON_ZERO_MODE_STOP);
+    CHECK(hub.rx.EDGEALPHA_arm_state == EER_ARMSTATE_FAULT);
+    CHECK(hub.rx.EDGEALPHA_fault_code == EER_FAULTCODE_OVERTEMP);
+    CHECK(hub.rx.EDGEALPHA_non_zero_mode == EER_NONZEROMODE_STOP);
     CHECK(!hub.rx_mia.EDGEALPHA_arm_state);
 
     // 4. Duplicate counter rejected on counter-only E2E.
@@ -62,9 +62,9 @@ int main(void) {
     frame.data[21] = (uint8_t)(3u << 6u);  // invalid ArmState -> DISARMED
     frame.data[22] = (uint8_t)(7u | (0u << 4u));  // invalid FaultCode -> OVERCURRENT, invalid NonZeroMode -> START
     CHECK(eer_comms_rx_frame(&hub, EER_BUS_FD, &frame, 120u));
-    CHECK(hub.rx.EDGEALPHA_arm_state == EER_ARM_STATE_DISARMED);
-    CHECK(hub.rx.EDGEALPHA_fault_code == EER_FAULT_CODE_OVERCURRENT);
-    CHECK(hub.rx.EDGEALPHA_non_zero_mode == EER_NON_ZERO_MODE_START);
+    CHECK(hub.rx.EDGEALPHA_arm_state == EER_ARMSTATE_DISARMED);
+    CHECK(hub.rx.EDGEALPHA_fault_code == EER_FAULTCODE_OVERCURRENT);
+    CHECK(hub.rx.EDGEALPHA_non_zero_mode == EER_NONZEROMODE_START);
 
     printf("eer_comms_test_edge_hub: PASS\n");
     return 0;

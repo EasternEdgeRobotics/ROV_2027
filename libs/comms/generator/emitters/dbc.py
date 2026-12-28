@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from ..ir import BusIR, MessageIR, NetworkIR, SchemaError, SignalIR
 from .base import CodeWriter, Emitter
 
@@ -29,13 +27,6 @@ _DBC_KEYWORDS = frozenset(
         "Vector__XXX",
     }
 )
-
-
-def _fmt_dec(d: Decimal) -> str:
-    norm = d.normalize()
-    if norm == 0:
-        return "0"
-    return format(norm, "f")
 
 
 def _escape_dbc_str(text: str) -> str:
@@ -119,10 +110,10 @@ class DbcEmitter(Emitter):
             w.line(f' SG_ {msg.name}_counter : {ctr_bit}|4@1+ (1,0) [0|15] "" {e2e_rx}')
         for sig in msg.signals:
             receivers = ",".join(sig.rx_nodes) if sig.rx_nodes else "Vector__XXX"
-            scale = _fmt_dec(sig.resolution)
-            offset = _fmt_dec(sig.offset)
-            lo = _fmt_dec(sig.minimum)
-            hi = _fmt_dec(sig.maximum)
+            scale = Emitter.fmt_decimal(sig.resolution)
+            offset = Emitter.fmt_decimal(sig.offset)
+            lo = Emitter.fmt_decimal(sig.minimum)
+            hi = Emitter.fmt_decimal(sig.maximum)
             unit = _escape_dbc_str(sig.unit)
             w.line(
                 f' SG_ {sig.name} : {sig.start_bit}|{sig.bits}@1+ '

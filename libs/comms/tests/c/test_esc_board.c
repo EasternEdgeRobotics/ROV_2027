@@ -18,8 +18,8 @@ int main(void) {
 
     esc.tx.ESCBOARD_rpm = -2500;
     eer_can_frame_t frame;
-    CHECK(eer_comms_tx_frame(&esc, EER_TX_ESCBOARD_ESC_TELEMETRY, &frame));
-    CHECK(frame.can_id == EER_MSG_ID_ESCBOARD_ESC_TELEMETRY);
+    CHECK(eer_comms_tx_frame(&esc, EER_TX_ESCBOARD_ESCTELEMETRY, &frame));
+    CHECK(frame.can_id == EER_MSG_ID_ESCBOARD_ESCTELEMETRY);
     CHECK(frame.len == 2u);
     CHECK(frame.data[0] == 0x4Cu && frame.data[1] == 0x1Du);
 

@@ -49,8 +49,8 @@ int main(int argc, char** argv) {
 
     eer_can_frame_t led_frame;
     eer_can_frame_t pilot_frame;
-    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_LED_CONTROL, &led_frame));
-    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_PILOT_INPUT, &pilot_frame));
+    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_LEDCONTROL, &led_frame));
+    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_PILOTINPUT, &pilot_frame));
 
     CHECK(eer_udp_bus_queue(&bus, &led_frame));
     CHECK(eer_udp_bus_queue(&bus, &pilot_frame));
@@ -62,9 +62,9 @@ int main(int argc, char** argv) {
         eer_can_frame_t rx;
         while (eer_udp_bus_recv(&bus, &rx)) {
             if (eer_comms_rx_frame(&node, EER_BUS_TETHER, &rx, (uint64_t)(elapsed + 1))) {
-                if (rx.can_id == EER_MSG_ID_ROVCORE_POWER_TELEMETRY) {
+                if (rx.can_id == EER_MSG_ID_ROVCORE_POWERTELEMETRY) {
                     got_power = true;
-                } else if (rx.can_id == EER_MSG_ID_ROVCORE_SYSTEM_STATUS) {
+                } else if (rx.can_id == EER_MSG_ID_ROVCORE_SYSTEMSTATUS) {
                     got_status = true;
                 }
             }
@@ -79,9 +79,9 @@ int main(int argc, char** argv) {
     CHECK(fabsf(node.rx.ROVCORE_bus_voltage - 48.25f) < 1e-4f);
     CHECK(fabsf(node.rx.ROVCORE_bus_current - 12.34f) < 1e-4f);
     CHECK(fabsf(node.rx.ROVCORE_depth - 3.5f) < 1e-4f);
-    CHECK(node.rx.ROVCORE_arm_state == EER_ARM_STATE_ARMED);
-    CHECK(node.rx.ROVCORE_drive_mode == EER_DRIVE_MODE_DEPTH_HOLD);
-    CHECK(node.rx.ROVCORE_fault_code == EER_FAULT_CODE_OVER_TEMP);
+    CHECK(node.rx.ROVCORE_arm_state == EER_ARMSTATE_ARMED);
+    CHECK(node.rx.ROVCORE_drive_mode == EER_DRIVEMODE_DEPTH_HOLD);
+    CHECK(node.rx.ROVCORE_fault_code == EER_FAULTCODE_OVER_TEMP);
     CHECK(!node.rx_mia.ROVCORE_bus_voltage);
     CHECK(!node.rx_mia.ROVCORE_arm_state);
 

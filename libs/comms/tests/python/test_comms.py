@@ -45,7 +45,7 @@ class GeneratedPythonCommsTests(unittest.TestCase):
         vec = vectors["FRONTEND_LedControl"]
         fe.tx.FRONTEND_led_1_brightness = vec["values"]["FRONTEND_led_1_brightness"]
         fe.tx.FRONTEND_led_2_brightness = vec["values"]["FRONTEND_led_2_brightness"]
-        led_frame = fe.tx_frame(fe_mod.TxMsg.FRONTEND_LED_CONTROL)
+        led_frame = fe.tx_frame(fe_mod.TxMsg.FRONTEND_LEDCONTROL)
         self.assertEqual(led_frame.can_id, vec["can_id"])
         self.assertEqual(led_frame.data, bytes.fromhex(vec["payload_hex"]))
         self.assertTrue(rov.rx_frame(rov_mod.Bus.TETHER, led_frame, now_ms=100))
@@ -56,7 +56,7 @@ class GeneratedPythonCommsTests(unittest.TestCase):
         vec = vectors["FRONTEND_PilotInput"]
         for k, v in vec["values"].items():
             setattr(fe.tx, k, v)
-        pilot_frame = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOT_INPUT)
+        pilot_frame = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOTINPUT)
         self.assertEqual(pilot_frame.can_id, vec["can_id"])
         self.assertEqual(pilot_frame.data, bytes.fromhex(vec["payload_hex"]))
         self.assertTrue(rov.rx_frame(rov_mod.Bus.TETHER, pilot_frame, now_ms=100))
@@ -67,7 +67,7 @@ class GeneratedPythonCommsTests(unittest.TestCase):
         vec = vectors["ROVCORE_PowerTelemetry"]
         for k, v in vec["values"].items():
             setattr(rov.tx, k, v)
-        pwr_frame = rov.tx_frame(rov_mod.TxMsg.ROVCORE_POWER_TELEMETRY)
+        pwr_frame = rov.tx_frame(rov_mod.TxMsg.ROVCORE_POWERTELEMETRY)
         self.assertEqual(pwr_frame.can_id, vec["can_id"])
         self.assertEqual(pwr_frame.data, bytes.fromhex(vec["payload_hex"]))
         self.assertTrue(fe.rx_frame(fe_mod.Bus.TETHER, pwr_frame, now_ms=100))
@@ -77,7 +77,7 @@ class GeneratedPythonCommsTests(unittest.TestCase):
         # ESCBOARD_EscTelemetry
         vec = vectors["ESCBOARD_EscTelemetry"]
         esc.tx.ESCBOARD_rpm = vec["values"]["ESCBOARD_rpm"]
-        esc_frame = esc.tx_frame(esc_mod.TxMsg.ESCBOARD_ESC_TELEMETRY)
+        esc_frame = esc.tx_frame(esc_mod.TxMsg.ESCBOARD_ESCTELEMETRY)
         self.assertEqual(esc_frame.can_id, vec["can_id"])
         self.assertEqual(esc_frame.data, bytes.fromhex(vec["payload_hex"]))
         self.assertTrue(rov.rx_frame(rov_mod.Bus.INTERNALCAN, esc_frame, now_ms=100))
@@ -97,7 +97,7 @@ class GeneratedPythonCommsTests(unittest.TestCase):
         fe.tx.FRONTEND_pilot_surge = math.nan
         fe.tx.FRONTEND_pilot_sway = -5.0
         fe.tx.FRONTEND_pilot_heave = 5.0
-        frame = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOT_INPUT)
+        frame = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOTINPUT)
         self.assertEqual(frame.data[1] & 0x0F, 0)
         self.assertEqual(frame.data[1] & 0xF0, 0)
         self.assertEqual(frame.data[2], 0)
@@ -110,8 +110,8 @@ class GeneratedPythonCommsTests(unittest.TestCase):
         rov = rov_mod.CommsNode()
         fe.tx.FRONTEND_pilot_surge = 0.25
 
-        f0 = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOT_INPUT)
-        f1 = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOT_INPUT)
+        f0 = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOTINPUT)
+        f1 = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOTINPUT)
         self.assertEqual(f0.data[1] & 0x0F, 0)
         self.assertEqual(f1.data[1] & 0x0F, 1)
 
@@ -129,7 +129,7 @@ class GeneratedPythonCommsTests(unittest.TestCase):
         t = 120
         for expected_ctr in list(range(2, 16)) + [0]:
             t += 20
-            nxt = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOT_INPUT)
+            nxt = fe.tx_frame(fe_mod.TxMsg.FRONTEND_PILOTINPUT)
             self.assertEqual(nxt.data[1] & 0x0F, expected_ctr)
             self.assertTrue(rov.rx_frame(rov_mod.Bus.TETHER, nxt, now_ms=t))
 
@@ -143,12 +143,12 @@ class GeneratedPythonCommsTests(unittest.TestCase):
     def test_mia_src_bus_and_gateway_mask(self) -> None:
         rov = rov_mod.CommsNode()
         self.assertTrue(rov.rx_mia.ESCBOARD_rpm)
-        esc_frame = CanFrame(can_id=rov_mod.MSG_ID_ESCBOARD_ESC_TELEMETRY, data=bytes.fromhex("4c1d"))
+        esc_frame = CanFrame(can_id=rov_mod.MSG_ID_ESCBOARD_ESCTELEMETRY, data=bytes.fromhex("4c1d"))
 
         # Must reject echoed frame on TETHER and extended 29-bit frames.
         self.assertFalse(rov.rx_frame(rov_mod.Bus.TETHER, esc_frame, now_ms=100))
         ext_frame = CanFrame(
-            can_id=rov_mod.MSG_ID_ESCBOARD_ESC_TELEMETRY,
+            can_id=rov_mod.MSG_ID_ESCBOARD_ESCTELEMETRY,
             data=bytes.fromhex("4c1d"),
             flags=CAN_FLAG_EXTENDED,
         )
@@ -170,14 +170,14 @@ class GeneratedPythonCommsTests(unittest.TestCase):
         self.assertEqual(rov.rx.ESCBOARD_rpm, -2500)
 
         self.assertEqual(
-            rov.gateway_mask(rov_mod.Bus.INTERNALCAN, rov_mod.MSG_ID_ESCBOARD_ESC_TELEMETRY),
+            rov.gateway_mask(rov_mod.Bus.INTERNALCAN, rov_mod.MSG_ID_ESCBOARD_ESCTELEMETRY),
             1 << rov_mod.Bus.TETHER,
         )
         self.assertEqual(
-            rov.gateway_mask(rov_mod.Bus.TETHER, rov_mod.MSG_ID_ESCBOARD_ESC_TELEMETRY), 0
+            rov.gateway_mask(rov_mod.Bus.TETHER, rov_mod.MSG_ID_ESCBOARD_ESCTELEMETRY), 0
         )
         self.assertEqual(
-            rov.gateway_mask(rov_mod.Bus.INTERNALCAN, rov_mod.MSG_ID_ESCBOARD_ESC_DEBUG), 0
+            rov.gateway_mask(rov_mod.Bus.INTERNALCAN, rov_mod.MSG_ID_ESCBOARD_ESCDEBUG), 0
         )
 
 

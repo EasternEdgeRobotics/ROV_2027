@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import builtins
 import keyword
-import math
 from enum import IntEnum
 
 from ..ir import MessageIR, NetworkIR, SchemaError, SignalIR
-from .base import CodeWriter, Emitter, intel_byte_chunks, signal_doc_lines, signal_summary, to_upper_snake
+from .base import CodeWriter, Emitter
 
 
 _RESERVED_PY_NAMES = frozenset(dir(builtins)) | frozenset(
@@ -42,13 +41,6 @@ class PythonEmitter(Emitter):
 
     def validate_network(self, net: NetworkIR) -> None:
         super().validate_network(net)
-        seen_bus_enums: set[str] = set()
-        for bname in net.buses:
-            enum_name = to_upper_snake(bname)
-            if enum_name in seen_bus_enums:
-                raise SchemaError(f"Bus {bname!r} collides with another bus enum Bus.{enum_name}")
-            seen_bus_enums.add(enum_name)
-
         for enum_ir in net.enums.values():
             if enum_ir.name in _RESERVED_PY_NAMES:
                 raise SchemaError(
@@ -60,59 +52,15 @@ class PythonEmitter(Emitter):
                         f"Enum {enum_ir.name!r} member {member_name!r} collides with reserved IntEnum attribute"
                     )
 
-        seen_msg_enums: set[str] = set()
-        seen_sig_consts: set[str] = set()
         for msg in net.messages:
-            m_enum = to_upper_snake(msg.name)
-            if m_enum in seen_msg_enums:
-                raise SchemaError(f"Message {msg.name!r} collides with another message enum {m_enum!r}")
-            seen_msg_enums.add(m_enum)
-            msg_consts = [
-                f"MSG_ID_{m_enum}",
-                f"MSG_LEN_{m_enum}",
-                f"MSG_PERIOD_MS_{m_enum}",
-                f"MSG_TX_BUS_MASK_{m_enum}",
-            ]
-            if msg.e2e_checksum:
-                msg_consts.append(f"MSG_CRC_SEED_{m_enum}")
-            for cname in msg_consts:
+            for cname in self.msg_constant_names(msg):
                 if cname in net.enums:
                     raise SchemaError(f"Enum {cname!r} collides with Python constant {cname!r}")
             for sig in msg.signals:
-                const_name = sig.name.upper()
-                if const_name in seen_sig_consts:
-                    raise SchemaError(f"Signal {sig.name!r} collides case-insensitively with another SIG_* constant")
-                seen_sig_consts.add(const_name)
-                sig_consts = [f"SIG_MIA_MS_{const_name}"]
-                if sig.enum_type is None:
-                    sig_consts.extend(
-                        [
-                            f"SIG_MIN_{const_name}",
-                            f"SIG_MAX_{const_name}",
-                            f"SIG_OFFSET_{const_name}",
-                            f"SIG_RES_{const_name}",
-                            f"SIG_RAW_MAX_{const_name}",
-                        ]
-                    )
-                for cname in sig_consts:
+                for cname in self.sig_constant_names(sig):
                     if cname in net.enums:
                         raise SchemaError(f"Enum {cname!r} collides with Python constant {cname!r}")
-                if not sig.discrete:
-                    if sig.bits > 53:
-                        raise SchemaError(
-                            f"Continuous signal {sig.name!r} requires {sig.bits} bits (> 53-bit IEEE-754 float precision)"
-                        )
-                    for val in (sig.minimum, sig.maximum, sig.offset, sig.resolution, sig.default):
-                        if not math.isfinite(float(val)):
-                            raise SchemaError(f"Continuous signal {sig.name!r} value {val} overflows IEEE-754 float")
-                    if not math.isfinite(float(sig.maximum - sig.offset)):
-                        raise SchemaError(f"Continuous signal {sig.name!r} span (max - offset) overflows IEEE-754 float")
-                    if float(sig.resolution) <= 0.0:
-                        raise SchemaError(f"Continuous signal {sig.name!r} resolution {sig.resolution} underflows IEEE-754 float")
-
-        overlap = seen_msg_enums & seen_sig_consts
-        if overlap:
-            raise SchemaError(f"Message and signal names collide in Python identifiers: {sorted(overlap)}")
+                self.validate_ieee754_double(sig)
 
     def type_for(self, sig: SignalIR) -> str:
         if sig.enum_type is not None:
@@ -143,7 +91,7 @@ class PythonEmitter(Emitter):
 
     @staticmethod
     def _emit_pack_bits(w: CodeWriter, start_bit: int, bits: int) -> None:
-        for byte_idx, bit_in_byte, raw_shift, width in intel_byte_chunks(start_bit, bits):
+        for byte_idx, bit_in_byte, raw_shift, width in Emitter.intel_byte_chunks(start_bit, bits):
             mask = (1 << width) - 1
             shifted = "raw" if raw_shift == 0 else f"(raw >> {raw_shift})"
             masked = f"({shifted} & 0x{mask:02X})"
@@ -153,7 +101,7 @@ class PythonEmitter(Emitter):
     @staticmethod
     def _emit_unpack_bits(w: CodeWriter, start_bit: int, bits: int) -> None:
         terms: list[str] = []
-        for byte_idx, bit_in_byte, raw_shift, width in intel_byte_chunks(start_bit, bits):
+        for byte_idx, bit_in_byte, raw_shift, width in Emitter.intel_byte_chunks(start_bit, bits):
             mask = (1 << width) - 1
             byte_expr = f"frame.data[{byte_idx}]"
             if bit_in_byte == 0 and width == 8:
@@ -169,8 +117,7 @@ class PythonEmitter(Emitter):
 
     def _emit_pack_signal(self, w: CodeWriter, net: NetworkIR, sig: SignalIR) -> None:
         sname = sig.name.upper()
-        for line in signal_doc_lines(sig):
-            w.line(f"# {line}")
+        w.line(f"# {sig.name}: {self.signal_summary(sig)}")
         if sig.enum_type is not None:
             default_lit = self._format_default(sig, net)
             w.line(f"enum_val = tx.{sig.name}")
@@ -219,8 +166,7 @@ class PythonEmitter(Emitter):
     def _emit_unpack_signal(self, w: CodeWriter, net: NetworkIR, sig: SignalIR) -> None:
         ptype = self.type_for(sig)
         sname = sig.name.upper()
-        for line in signal_doc_lines(sig):
-            w.line(f"# {line}")
+        w.line(f"# {sig.name}: {self.signal_summary(sig)}")
         self._emit_unpack_bits(w, sig.start_bit, sig.bits)
         if sig.enum_type is not None:
             default_lit = self._format_default(sig, net)
@@ -245,7 +191,7 @@ class PythonEmitter(Emitter):
         w.line(f"node.rx_mia.{sig.name} = False")
 
     def _emit_pack_fn(self, w: CodeWriter, net: NetworkIR, msg: MessageIR) -> None:
-        m_enum = to_upper_snake(msg.name)
+        m_enum = msg.name.upper()
         is_can_fd = any(net.buses[b].transport == "can_fd" for b in msg.tx_buses)
         sig = "tx: CommsTx, counter: int" if msg.e2e_counter else "tx: CommsTx"
         with w.block(f"def _pack_{m_enum.lower()}({sig}) -> CanFrame:"):
@@ -270,7 +216,7 @@ class PythonEmitter(Emitter):
         w.line()
 
     def _emit_unpack_fn(self, w: CodeWriter, net: NetworkIR, msg: MessageIR, node_name: str) -> None:
-        m_enum = to_upper_snake(msg.name)
+        m_enum = msg.name.upper()
         with w.block(f"def _unpack_{m_enum.lower()}(node: CommsNode, frame: CanFrame) -> None:"):
             first = True
             for sig in msg.signals:
@@ -328,7 +274,7 @@ class PythonEmitter(Emitter):
             w.line('"""Buses connected to this node."""')
             w.line()
             for i, bname in enumerate(node.buses):
-                w.line(f"{to_upper_snake(bname)} = {i}")
+                w.line(f"{bname.upper()} = {i}")
         w.line()
         w.line()
 
@@ -346,7 +292,7 @@ class PythonEmitter(Emitter):
                 if i > 0:
                     w.line()
                 w.line(f"# {msg.name}")
-                m_enum = to_upper_snake(msg.name)
+                m_enum = msg.name.upper()
                 w.line(f"MSG_ID_{m_enum} = {msg.can_id}")
                 w.line(f"MSG_LEN_{m_enum} = {msg.length_bytes}")
                 w.line(f"MSG_PERIOD_MS_{m_enum} = {msg.period_ms}")
@@ -354,7 +300,7 @@ class PythonEmitter(Emitter):
                     w.line(f"MSG_CRC_SEED_{m_enum} = 0x{msg.checksum_seed:02X}")
                 if msg.tx_node == node_name:
                     mask = " | ".join(
-                        f"(1 << Bus.{to_upper_snake(b)})" for b in msg.tx_buses
+                        f"(1 << Bus.{b.upper()})" for b in msg.tx_buses
                     )
                     w.line(f"MSG_TX_BUS_MASK_{m_enum} = {mask}")
             w.line()
@@ -391,7 +337,7 @@ class PythonEmitter(Emitter):
         with w.block("class TxMsg(IntEnum):"):
             if tx_msgs:
                 for i, msg in enumerate(tx_msgs):
-                    w.line(f"{to_upper_snake(msg.name)} = {i}")
+                    w.line(f"{msg.name.upper()} = {i}")
             else:
                 w.line("pass")
         w.line()
@@ -400,7 +346,7 @@ class PythonEmitter(Emitter):
         with w.block("class RxMsg(IntEnum):"):
             if rx_msgs:
                 for i, msg in enumerate(rx_msgs):
-                    w.line(f"{to_upper_snake(msg.name)} = {i}")
+                    w.line(f"{msg.name.upper()} = {i}")
             else:
                 w.line("pass")
         w.line()
@@ -414,7 +360,7 @@ class PythonEmitter(Emitter):
                         w.line()
                     w.line(f"# {msg.name}")
                     for sig in msg.signals:
-                        w.line(f"{sig.name}: {self.type_for(sig)} = {self._format_default(sig, net)}  # {signal_summary(sig)}")
+                        w.line(f"{sig.name}: {self.type_for(sig)} = {self._format_default(sig, net)}  # {self.signal_summary(sig)}")
             else:
                 w.line("pass")
         w.line()
@@ -429,7 +375,7 @@ class PythonEmitter(Emitter):
                     w.line(f"# {msg.name}")
                     for sig in msg.signals:
                         if node_name in sig.rx_nodes:
-                            w.line(f"{sig.name}: {self.type_for(sig)} = {self._format_default(sig, net)}  # {signal_summary(sig)}")
+                            w.line(f"{sig.name}: {self.type_for(sig)} = {self._format_default(sig, net)}  # {self.signal_summary(sig)}")
             else:
                 w.line("pass")
         w.line()
@@ -471,7 +417,7 @@ class PythonEmitter(Emitter):
                     w.line("raise KeyError(f'Node has no TX messages: {msg!r}')")
                 else:
                     for i, msg in enumerate(tx_msgs):
-                        m_enum = to_upper_snake(msg.name)
+                        m_enum = msg.name.upper()
                         kw = "if" if i == 0 else "elif"
                         with w.block(f"{kw} msg == TxMsg.{m_enum}:"):
                             if msg.e2e_counter:
@@ -497,9 +443,9 @@ class PythonEmitter(Emitter):
                     w.line("timestamp_ms = monotonic_ms() if now_ms is None else now_ms")
                     w.line()
                     for i, msg in enumerate(rx_msgs):
-                        m_enum = to_upper_snake(msg.name)
+                        m_enum = msg.name.upper()
                         kw = "if" if i == 0 else "elif"
-                        expected_bus = to_upper_snake(msg.rx_arrival_bus[node_name])
+                        expected_bus = msg.rx_arrival_bus[node_name].upper()
                         with w.block(f"{kw} frame.can_id == MSG_ID_{m_enum}:"):
                             with w.block(
                                 f"if src_bus != Bus.{expected_bus} or frame.len != MSG_LEN_{m_enum}:"
@@ -539,7 +485,7 @@ class PythonEmitter(Emitter):
                     for msg in rx_msgs:
                         w.line()
                         w.line(f"# {msg.name}")
-                        w.line(f"meta = self.rx_meta[RxMsg.{to_upper_snake(msg.name)}]")
+                        w.line(f"meta = self.rx_meta[RxMsg.{msg.name.upper()}]")
                         w.line("age_ms = timestamp_ms - meta.last_rx_ms")
                         for sig in msg.signals:
                             if node_name in sig.rx_nodes:
@@ -561,13 +507,13 @@ class PythonEmitter(Emitter):
                         for src_bus, by_id in gw_routes.items():
                             kw = "if" if first_src else "elif"
                             first_src = False
-                            src_enum = to_upper_snake(src_bus)
+                            src_enum = src_bus.upper()
                             with w.block(f"{kw} src_bus == Bus.{src_enum}:"):
                                 for j, (cid, dsts) in enumerate(sorted(by_id.items())):
                                     ckw = "if" if j == 0 else "elif"
-                                    m_enum = to_upper_snake(msg_by_id[cid].name)
+                                    m_enum = msg_by_id[cid].name.upper()
                                     mask_expr = " | ".join(
-                                        f"(1 << Bus.{to_upper_snake(d)})" for d in dsts
+                                        f"(1 << Bus.{d.upper()})" for d in dsts
                                     )
                                     with w.block(f"{ckw} can_id == MSG_ID_{m_enum}:"):
                                         w.line(f"return {mask_expr}")

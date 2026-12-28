@@ -32,11 +32,10 @@ def _load_py_module(path: Path, mod_name: str):
 
 class GeneratorTests(unittest.TestCase):
     def test_emitter_registry(self) -> None:
-        self.assertEqual(emitters.available_targets(), ("c", "dbc", "html", "python"))
-        self.assertIsInstance(emitters.get_emitter("c"), emitters.CEmitter)
-        self.assertIsInstance(emitters.get_emitter("python"), emitters.PythonEmitter)
-        with self.assertRaises(KeyError):
-            emitters.get_emitter("unknown")
+        self.assertEqual(sorted(emitters.EMITTERS), ["c", "dbc", "html", "python"])
+        self.assertIs(emitters.EMITTERS["c"], emitters.CEmitter)
+        self.assertIs(emitters.EMITTERS["python"], emitters.PythonEmitter)
+        self.assertNotIn("unknown", emitters.EMITTERS)
 
     def test_default_network_valid(self) -> None:
         net = parser.load_network(_COMMS_ROOT / "schemas" / "rov.json")
@@ -153,8 +152,8 @@ class GeneratorTests(unittest.TestCase):
         }
         net = parser.parse_network(data)
         self.assertEqual([m.name for m in net.messages], ["ECUA_Status", "ECUB_Status"])
-        self.assertTrue(emitters.get_emitter("c").emit_network(net))
-        self.assertTrue(emitters.get_emitter("python").emit_network(net))
+        self.assertTrue(emitters.CEmitter().emit_network(net))
+        self.assertTrue(emitters.PythonEmitter().emit_network(net))
 
     def test_signal_and_message_name_collision_rejected(self) -> None:
         # Exact / case-insensitive collision caught by parser.
@@ -175,7 +174,7 @@ class GeneratorTests(unittest.TestCase):
         with self.assertRaises(ir.SchemaError):
             parser.parse_network(data)
 
-        # CamelCase-to-upper-snake collision (LedControl vs led_control) caught by emitters.
+        # Distinct identifiers (LedControl vs led_control) do not collide without CamelCase splitting.
         data2 = {
             "buses": {"BUS": {"transport": "can", "max_frame_bytes": 8}},
             "nodes": {"ECUA": {"buses": ["BUS"]}, "ECUB": {"buses": ["BUS"]}},
@@ -191,10 +190,8 @@ class GeneratorTests(unittest.TestCase):
             ],
         }
         net2 = parser.parse_network(data2)
-        with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("c").emit_network(net2)
-        with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("python").emit_network(net2)
+        self.assertTrue(emitters.CEmitter().emit_network(net2))
+        self.assertTrue(emitters.PythonEmitter().emit_network(net2))
 
     def test_decimal_exact_bit_width_no_over_allocation(self) -> None:
         data = {
@@ -318,8 +315,8 @@ class GeneratorTests(unittest.TestCase):
             ],
         }
         udp_net = parser.parse_network(udp_data)
-        c_src = emitters.get_emitter("c").emit_node(udp_net, "A")["eer_comms_a.c"]
-        py_src = emitters.get_emitter("python").emit_node(udp_net, "A")["eer_comms_a.py"]
+        c_src = emitters.CEmitter().emit_node(udp_net, "A")["eer_comms_a.c"]
+        py_src = emitters.PythonEmitter().emit_node(udp_net, "A")["eer_comms_a.py"]
         self.assertIn("out_frame->flags = 0u;", c_src)
         self.assertIn("flags=0)", py_src)
 
@@ -343,8 +340,8 @@ class GeneratorTests(unittest.TestCase):
         }
         fd_net = parser.parse_network(fd_data)
         self.assertEqual(fd_net.messages[0].length_bytes, 12)
-        c_fd = emitters.get_emitter("c").emit_node(fd_net, "A")["eer_comms_a.c"]
-        py_fd = emitters.get_emitter("python").emit_node(fd_net, "A")["eer_comms_a.py"]
+        c_fd = emitters.CEmitter().emit_node(fd_net, "A")["eer_comms_a.c"]
+        py_fd = emitters.PythonEmitter().emit_node(fd_net, "A")["eer_comms_a.py"]
         self.assertIn("out_frame->flags = EER_CAN_FLAG_FD;", c_fd)
         self.assertIn("flags=CAN_FLAG_FD)", py_fd)
 
@@ -371,8 +368,8 @@ class GeneratorTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            py_em = emitters.get_emitter("python")
-            emitters.write_files(py_em.emit_network(net), out)
+            py_em = emitters.PythonEmitter()
+            emitters.Emitter.write_files(py_em.emit_network(net), out)
             mod_a = _load_py_module(out / "eer_comms_a.py", "_test_64bit_a")
             mod_c = _load_py_module(out / "eer_comms_c.py", "_test_64bit_c")
 
@@ -413,9 +410,9 @@ class GeneratorTests(unittest.TestCase):
         }
         net = parser.parse_network(data)
         self.assertEqual(net.gateway_routes("HUB"), {"BUSA": {1: ("BUSB", "BUSC")}})
-        c_files = emitters.get_emitter("c").emit_node(net, "HUB")
+        c_files = emitters.CEmitter().emit_node(net, "HUB")
         self.assertIn("eer_comms_gateway_mask", c_files["eer_comms_hub.h"])
-        py_files = emitters.get_emitter("python").emit_node(net, "HUB")
+        py_files = emitters.PythonEmitter().emit_node(net, "HUB")
         self.assertIn("def gateway_mask", py_files["eer_comms_hub.py"])
 
     def test_parallel_gateways_rejected(self) -> None:
@@ -496,16 +493,16 @@ class GeneratorTests(unittest.TestCase):
         data["messages"][0]["signals"][0]["name"] = "struct"
         net = parser.parse_network(data)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("c").emit_node(net, "FRONTEND")
-        self.assertTrue(emitters.get_emitter("python").emit_node(net, "FRONTEND"))
+            emitters.CEmitter().emit_node(net, "FRONTEND")
+        self.assertTrue(emitters.PythonEmitter().emit_node(net, "FRONTEND"))
 
         # Python keyword 'def' is valid in parser & C emitter, rejected by Python emitter.
         data = _base_network()
         data["messages"][0]["signals"][0]["name"] = "def"
         net = parser.parse_network(data)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("python").emit_node(net, "FRONTEND")
-        self.assertTrue(emitters.get_emitter("c").emit_node(net, "FRONTEND"))
+            emitters.PythonEmitter().emit_node(net, "FRONTEND")
+        self.assertTrue(emitters.CEmitter().emit_node(net, "FRONTEND"))
 
     def test_bool_in_numeric_field_rejected(self) -> None:
         data = _base_network()
@@ -554,8 +551,8 @@ class GeneratorTests(unittest.TestCase):
         data["buses"]["COUNT"] = {"transport": "can", "max_frame_bytes": 8}
         net = parser.parse_network(data)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("c").emit_network(net)
-        self.assertTrue(emitters.get_emitter("python").emit_network(net))
+            emitters.CEmitter().emit_network(net)
+        self.assertTrue(emitters.PythonEmitter().emit_network(net))
 
         # Case-insensitive signal collision rejected in parser
         data = _base_network()
@@ -622,8 +619,8 @@ class GeneratorTests(unittest.TestCase):
         }
         net = parser.parse_network(bad)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("c").emit_network(net)
-        self.assertTrue(emitters.get_emitter("python").emit_network(net))
+            emitters.CEmitter().emit_network(net)
+        self.assertTrue(emitters.PythonEmitter().emit_network(net))
 
         # Valid uint64 with offset > INT64_MAX must emit UINT64_C (never INT64_C).
         good = {
@@ -649,7 +646,7 @@ class GeneratorTests(unittest.TestCase):
             ],
         }
         net = parser.parse_network(good)
-        c_files = emitters.get_emitter("c").emit_node(net, "A")
+        c_files = emitters.CEmitter().emit_node(net, "A")
         c_all = c_files["eer_comms_a.h"] + c_files["eer_comms_a.c"]
         self.assertIn(f"UINT64_C({(1 << 63) + 10})", c_all)
         self.assertNotRegex(c_all, r"\bINT64_C\(")
@@ -729,9 +726,9 @@ class GeneratorTests(unittest.TestCase):
         tiny["messages"][0]["signals"][0]["resolution"] = Decimal("1e-400")
         tiny_net = parser.parse_network(tiny)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("c").emit_network(tiny_net)
+            emitters.CEmitter().emit_network(tiny_net)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("python").emit_network(tiny_net)
+            emitters.PythonEmitter().emit_network(tiny_net)
 
     def test_float_fallback_and_53bit_rounding(self) -> None:
         # Wide span (-2e38..2e38) exceeds FLT_MAX on (max - offset) -> must promote to double in C.
@@ -760,7 +757,7 @@ class GeneratorTests(unittest.TestCase):
             ],
         }
         wide_net = parser.parse_network(wide)
-        c_hdr = emitters.get_emitter("c").emit_node(wide_net, "A")["eer_comms_a.h"]
+        c_hdr = emitters.CEmitter().emit_node(wide_net, "A")["eer_comms_a.h"]
         self.assertIn("double A_wide;", c_hdr)
 
         # 53-bit continuous signal in Python must not round odd integers >= 2^52 up by 1.
@@ -791,7 +788,7 @@ class GeneratorTests(unittest.TestCase):
         hi53_net = parser.parse_network(hi53)
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            emitters.write_files(emitters.get_emitter("python").emit_network(hi53_net), out)
+            emitters.Emitter.write_files(emitters.PythonEmitter().emit_network(hi53_net), out)
             mod_a = _load_py_module(out / "eer_comms_a.py", "_test_53bit_a")
             mod_c = _load_py_module(out / "eer_comms_c.py", "_test_53bit_c")
             na, nc = mod_a.CommsNode(), mod_c.CommsNode()
@@ -819,16 +816,16 @@ class GeneratorTests(unittest.TestCase):
         ctr_only["messages"][0]["e2e"] = {"counter": True}
         net_ctr = parser.parse_network(ctr_only)
         self.assertEqual(net_ctr.messages[0].signals[0].start_bit, 4)
-        self.assertTrue(emitters.get_emitter("c").emit_network(net_ctr))
-        self.assertTrue(emitters.get_emitter("python").emit_network(net_ctr))
+        self.assertTrue(emitters.CEmitter().emit_network(net_ctr))
+        self.assertTrue(emitters.PythonEmitter().emit_network(net_ctr))
 
         crc_only = _base_network()
         crc_only["messages"][0]["e2e"] = {"checksum": True}
         net_crc = parser.parse_network(crc_only)
         self.assertEqual(net_crc.messages[0].signals[0].start_bit, 8)
         self.assertEqual(net_crc.messages[0].checksum_seed, 0)
-        self.assertTrue(emitters.get_emitter("c").emit_network(net_crc))
-        self.assertTrue(emitters.get_emitter("python").emit_network(net_crc))
+        self.assertTrue(emitters.CEmitter().emit_network(net_crc))
+        self.assertTrue(emitters.PythonEmitter().emit_network(net_crc))
 
         # Bumping checksum_seed on receiver rejects frames packed with old seed.
         d1 = _base_network()
@@ -839,11 +836,11 @@ class GeneratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out1 = Path(tmp) / "v1"
             out2 = Path(tmp) / "v2"
-            emitters.write_files(emitters.get_emitter("python").emit_node(net1, "FRONTEND"), out1)
-            emitters.write_files(emitters.get_emitter("python").emit_node(net2, "ROVCORE"), out2)
+            emitters.Emitter.write_files(emitters.PythonEmitter().emit_node(net1, "FRONTEND"), out1)
+            emitters.Emitter.write_files(emitters.PythonEmitter().emit_node(net2, "ROVCORE"), out2)
             fe_v1 = _load_py_module(out1 / "eer_comms_frontend.py", "_test_e2e_fe_v1")
             rov_v2 = _load_py_module(out2 / "eer_comms_rovcore.py", "_test_e2e_rov_v2")
-            frame = fe_v1.CommsNode().tx_frame(fe_v1.TxMsg.FRONTEND_PILOT_INPUT)
+            frame = fe_v1.CommsNode().tx_frame(fe_v1.TxMsg.FRONTEND_PILOTINPUT)
             self.assertFalse(rov_v2.CommsNode().rx_frame(rov_v2.Bus.TETHER, frame, now_ms=100))
 
     def test_explicit_start_bit_and_length_bytes(self) -> None:
@@ -871,7 +868,7 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual([s.start_bit for s in net.messages[0].signals], [16, 40])
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            emitters.write_files(emitters.get_emitter("python").emit_network(net), out)
+            emitters.Emitter.write_files(emitters.PythonEmitter().emit_network(net), out)
             mod_a = _load_py_module(out / "eer_comms_a.py", "_test_explicit_a")
             mod_b = _load_py_module(out / "eer_comms_b.py", "_test_explicit_b")
             na, nb = mod_a.CommsNode(), mod_b.CommsNode()
@@ -949,19 +946,19 @@ class GeneratorTests(unittest.TestCase):
         }
         ovf_net = parser.parse_network(span_ovf)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("c").emit_network(ovf_net)
+            emitters.CEmitter().emit_network(ovf_net)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("python").emit_network(ovf_net)
+            emitters.PythonEmitter().emit_network(ovf_net)
 
         # 3. edge_cases.json: stepped (0..255, res=2 -> unpacked_max=256) must pick uint16_t in C,
         #    and full Python roundtrip covers bool, unaligned u64, INT64_MIN, double, res>1, E2E modes, and 3-bus fanout.
         net = parser.load_network(_COMMS_ROOT / "tests" / "edge_cases.json")
-        c_hdr = emitters.get_emitter("c").emit_node(net, "EDGEALPHA")["eer_comms_edgealpha.h"]
+        c_hdr = emitters.CEmitter().emit_node(net, "EDGEALPHA")["eer_comms_edgealpha.h"]
         self.assertIn("uint16_t EDGEALPHA_stepped;", c_hdr)
 
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            emitters.write_files(emitters.get_emitter("python").emit_network(net), out)
+            emitters.Emitter.write_files(emitters.PythonEmitter().emit_network(net), out)
             mod_a = _load_py_module(out / "eer_comms_edgealpha.py", "_test_edge_alpha")
             mod_h = _load_py_module(out / "eer_comms_edgehub.py", "_test_edge_hub")
             mod_s = _load_py_module(out / "eer_comms_edgesink.py", "_test_edge_sink")
@@ -1004,7 +1001,7 @@ class GeneratorTests(unittest.TestCase):
 
             # Invalid wire enum value on RX falls back to signal default.
             nh.tx.EDGEHUB_hub_arm_state = mod_h.ArmState.FAULT
-            f_chk = nh.tx_frame(mod_h.TxMsg.EDGEHUB_CHECKSUM_ONLY)
+            f_chk = nh.tx_frame(mod_h.TxMsg.EDGEHUB_CHECKSUMONLY)
             raw_bytes = bytearray(f_chk.data)
             raw_bytes[2] = 3  # invalid 2-bit value for ArmState {0, 1, 2}
             from eer_comms.frame import CanFrame, crc8_sae_j1850
@@ -1095,38 +1092,38 @@ class GeneratorTests(unittest.TestCase):
         c_col.setdefault("enums", {})["Bus"] = {"A": 0, "B": 1}
         net_col = parser.parse_network(c_col)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("c").emit_network(net_col)
+            emitters.CEmitter().emit_network(net_col)
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("python").emit_network(net_col)
+            emitters.PythonEmitter().emit_network(net_col)
 
         for c_bad_enums in (
             {"Tx": {"MSG_COUNT": 0}},
-            {"CanFlag": {"FD": 0}},
-            {"MsgId": {"FRONTEND_LED_CONTROL": 0}},
-            {"SigMin": {"FRONTEND_LED_1_BRIGHTNESS": 0}},
+            {"CAN_FLAG": {"FD": 0}},
+            {"MSG_ID": {"FRONTEND_LEDCONTROL": 0}},
+            {"SIG_MIN": {"FRONTEND_LED_1_BRIGHTNESS": 0}},
         ):
             bad_c = _base_network()
             bad_c.setdefault("enums", {}).update(c_bad_enums)
             with self.assertRaises(ir.SchemaError):
-                emitters.get_emitter("c").emit_network(parser.parse_network(bad_c))
+                emitters.CEmitter().emit_network(parser.parse_network(bad_c))
 
         for py_bad_enums in (
             {"Mode": {"mro": 0}},
             {"Mode": {"value": 0}},
             {"math": {"A": 0}},
             {"int": {"A": 0}},
-            {"MSG_ID_FRONTEND_LED_CONTROL": {"A": 0}},
+            {"MSG_ID_FRONTEND_LEDCONTROL": {"A": 0}},
             {"SIG_MIN_FRONTEND_LED_1_BRIGHTNESS": {"A": 0}},
         ):
             bad_py = _base_network()
             bad_py.setdefault("enums", {}).update(py_bad_enums)
             with self.assertRaises(ir.SchemaError):
-                emitters.get_emitter("python").emit_network(parser.parse_network(bad_py))
+                emitters.PythonEmitter().emit_network(parser.parse_network(bad_py))
 
     def test_dbc_emitter_per_bus_e2e_enums_and_fd(self) -> None:
         # 1. Production rov.json produces one DBC per bus (udp_multicast + can).
         rov_net = parser.load_network(_COMMS_ROOT / "schemas" / "rov.json")
-        dbc_files = emitters.get_emitter("dbc").emit_network(rov_net)
+        dbc_files = emitters.DbcEmitter().emit_network(rov_net)
         self.assertEqual(sorted(dbc_files.keys()), ["internalcan.dbc", "sensorcan.dbc", "tether.dbc"])
 
         tether = dbc_files["tether.dbc"]
@@ -1149,7 +1146,7 @@ class GeneratorTests(unittest.TestCase):
 
         # 2. edge_cases.json emits VAL_ tables for enums and handles counter-only/checksum-only E2E.
         edge_net = parser.load_network(_COMMS_ROOT / "tests" / "edge_cases.json")
-        edge_dbcs = emitters.get_emitter("dbc").emit_network(edge_net)
+        edge_dbcs = emitters.DbcEmitter().emit_network(edge_net)
         self.assertEqual(sorted(edge_dbcs.keys()), ["busb.dbc", "busc.dbc", "fd.dbc"])
 
         fd = edge_dbcs["fd.dbc"]
@@ -1161,13 +1158,13 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn('VAL_ 512 EDGEHUB_hub_arm_state 0 "DISARMED" 1 "ARMED" 2 "FAULT" ;', fd)
 
         # 3. Deterministic output, DBC period_ms bound validation, and CLI integration.
-        self.assertEqual(dbc_files, emitters.get_emitter("dbc").emit_network(rov_net))
+        self.assertEqual(dbc_files, emitters.DbcEmitter().emit_network(rov_net))
         bad_period = _base_network()
         bad_period["messages"][0]["period_ms"] = (1 << 31)
         bad_period["messages"][0]["signals"][0]["mia_ms"] = (1 << 31) + 1
         bad_period["messages"][0]["signals"][1]["mia_ms"] = (1 << 31) + 1
         with self.assertRaises(ir.SchemaError):
-            emitters.get_emitter("dbc").emit_network(parser.parse_network(bad_period))
+            emitters.DbcEmitter().emit_network(parser.parse_network(bad_period))
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             rc = cli.main(["--schema", str(_COMMS_ROOT / "schemas" / "rov.json"), "--target", "dbc", "--out-dir", str(out)])
@@ -1179,7 +1176,7 @@ class GeneratorTests(unittest.TestCase):
         from generator.emitters.html import build_bit_grid
 
         rov_net = parser.load_network(_COMMS_ROOT / "schemas" / "rov.json")
-        html_files = emitters.get_emitter("html").emit_network(rov_net)
+        html_files = emitters.HtmlEmitter().emit_network(rov_net)
 
         expected_paths = {
             "style.css",
@@ -1235,14 +1232,14 @@ class GeneratorTests(unittest.TestCase):
 
         # Edge cases schema: enums page lists ArmState/FaultCode/NonZeroMode and links back to signals.
         edge_net = parser.load_network(_COMMS_ROOT / "tests" / "edge_cases.json")
-        edge_html = emitters.get_emitter("html").emit_network(edge_net)
+        edge_html = emitters.HtmlEmitter().emit_network(edge_net)
         self.assertIn('id="enum-ArmState"', edge_html["enums.html"])
         self.assertIn("OVERCURRENT", edge_html["enums.html"])
         self.assertIn("EDGEALPHA_arm_state", edge_html["enums.html"])
         self.assertIn('href="../enums.html#enum-ArmState"', edge_html["messages/edgealpha_types.html"])
 
         # Deterministic output and CLI integration.
-        self.assertEqual(html_files, emitters.get_emitter("html").emit_network(rov_net))
+        self.assertEqual(html_files, emitters.HtmlEmitter().emit_network(rov_net))
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             rc = cli.main(["--schema", str(_COMMS_ROOT / "schemas" / "rov.json"), "--target", "html", "--out-dir", str(out)])

@@ -50,9 +50,9 @@ class MulticastInteropTests(unittest.TestCase):
                         time.sleep(0.005)
                         continue
                     if rov.rx_frame(rov_mod.Bus.TETHER, frame, now_ms=100):
-                        if frame.can_id == rov_mod.MSG_ID_FRONTEND_LED_CONTROL:
+                        if frame.can_id == rov_mod.MSG_ID_FRONTEND_LEDCONTROL:
                             got_led = True
-                        elif frame.can_id == rov_mod.MSG_ID_FRONTEND_PILOT_INPUT:
+                        elif frame.can_id == rov_mod.MSG_ID_FRONTEND_PILOTINPUT:
                             got_pilot = True
 
                 self.assertTrue(got_led, "Did not receive LedControl from C node")
@@ -75,8 +75,8 @@ class MulticastInteropTests(unittest.TestCase):
                 rov.tx.ROVCORE_drive_mode = rov_mod.DriveMode.DEPTH_HOLD
                 rov.tx.ROVCORE_fault_code = rov_mod.FaultCode.OVER_TEMP
 
-                bus.queue(rov.tx_frame(rov_mod.TxMsg.ROVCORE_POWER_TELEMETRY))
-                bus.queue(rov.tx_frame(rov_mod.TxMsg.ROVCORE_SYSTEM_STATUS))
+                bus.queue(rov.tx_frame(rov_mod.TxMsg.ROVCORE_POWERTELEMETRY))
+                bus.queue(rov.tx_frame(rov_mod.TxMsg.ROVCORE_SYSTEMSTATUS))
                 bus.flush()
 
                 stdout, stderr = proc.communicate(timeout=3.0)

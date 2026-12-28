@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .emitters import available_targets, get_emitter, write_files
+from .emitters import EMITTERS
 from .parser import load_network
 
 
@@ -16,7 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--target",
         required=True,
-        choices=available_targets(),
+        choices=sorted(EMITTERS),
         help="Target emitter",
     )
     parser.add_argument(
@@ -28,13 +28,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     net = load_network(args.schema)
-    emitter = get_emitter(args.target)
+    emitter = EMITTERS[args.target]()
     files = (
         emitter.emit_node(net, args.node)
         if args.node is not None
         else emitter.emit_network(net)
     )
-    write_files(files, args.out_dir)
+    emitter.write_files(files, args.out_dir)
     return 0
 
 

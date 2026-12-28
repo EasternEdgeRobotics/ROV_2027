@@ -2,75 +2,13 @@
 
 from __future__ import annotations
 
-import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
+from decimal import Decimal
+import math
 from pathlib import Path
 
-from ..ir import NetworkIR, SchemaError, SignalIR
-
-
-def to_upper_snake(name: str) -> str:
-    s1 = re.sub(r"([^_])([A-Z][a-z]+)", r"\1_\2", name)
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s1).upper()
-
-
-def signal_summary(sig: SignalIR) -> str:
-    """Single-line summary for struct/dataclass field comments."""
-    end_bit = sig.start_bit + sig.bits - 1
-    if sig.enum_type is not None:
-        return f"bits {sig.start_bit}..{end_bit} ({sig.bits}-bit), enum {sig.enum_type}"
-    unit = f" {sig.unit}" if sig.unit else ""
-    parts = [
-        f"bits {sig.start_bit}..{end_bit} ({sig.bits}-bit)",
-        f"range {sig.minimum.normalize():f}..{sig.maximum.normalize():f}{unit}",
-    ]
-    if not (sig.discrete and sig.resolution == 1):
-        parts.append(f"resolution {sig.resolution.normalize():f}")
-    if sig.offset != 0:
-        parts.append(f"offset {sig.offset.normalize():f}")
-    return ", ".join(parts)
-
-
-def signal_doc_lines(sig: SignalIR) -> tuple[str, ...]:
-    """Multi-line comment lines describing a signal's wire layout and physical scaling."""
-    end_bit = sig.start_bit + sig.bits - 1
-    if sig.enum_type is not None:
-        return (
-            sig.name,
-            f"  wire layout: bits {sig.start_bit}..{end_bit} ({sig.bits}-bit)",
-            f"  enum:        {sig.enum_type}",
-        )
-    unit = f" {sig.unit}" if sig.unit else ""
-    phys_parts = [f"{sig.minimum.normalize():f}..{sig.maximum.normalize():f}{unit}"]
-    if sig.discrete and sig.resolution == 1:
-        phys_parts.append("discrete integer")
-    else:
-        phys_parts.append(f"resolution {sig.resolution.normalize():f}")
-    if sig.offset != 0:
-        phys_parts.append(f"offset {sig.offset.normalize():f}")
-    return (
-        sig.name,
-        f"  wire layout: bits {sig.start_bit}..{end_bit} ({sig.bits}-bit)",
-        f"  physical:    {', '.join(phys_parts)}",
-    )
-
-
-def intel_byte_chunks(start_bit: int, bits: int) -> list[tuple[int, int, int, int]]:
-    """Return (byte_idx, bit_in_byte, raw_shift, width) chunks for Intel (little-endian) bit layout."""
-    chunks: list[tuple[int, int, int, int]] = []
-    pos = start_bit
-    raw_shift = 0
-    remaining = bits
-    while remaining > 0:
-        byte_idx = pos // 8
-        bit_in_byte = pos % 8
-        width = min(8 - bit_in_byte, remaining)
-        chunks.append((byte_idx, bit_in_byte, raw_shift, width))
-        pos += width
-        raw_shift += width
-        remaining -= width
-    return chunks
+from ..ir import MessageIR, NetworkIR, SchemaError, SignalIR
 
 
 class CodeWriter:
@@ -89,7 +27,7 @@ class CodeWriter:
             self.line(item)
 
     @contextmanager
-    def block(self, header: str, footer: str = "") -> Iterator[None]:
+    def block(self, header: str, footer: str = "") -> Generator[None, None, None]:
         self.line(header)
         self._level += 1
         try:
@@ -148,15 +86,97 @@ class Emitter:
             files.update(self._emit_node_unchecked(net, node_name))
         return files
 
+    @staticmethod
+    def fmt_decimal(d: Decimal) -> str:
+        norm = d.normalize()
+        return "0" if norm == 0 else format(norm, "f")
 
-def write_files(files: dict[str, str], out_dir: Path) -> list[Path]:
-    """Write generated {relative_path: content} files only when content changed."""
-    written: list[Path] = []
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for rel, content in files.items():
-        target = out_dir / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.exists() or target.read_text(encoding="utf-8") != content:
-            target.write_text(content, encoding="utf-8")
-        written.append(target)
-    return written
+    @classmethod
+    def signal_summary(cls, sig: SignalIR) -> str:
+        """Single-line summary of a signal's wire layout and value domain."""
+        bits = f"bits {sig.start_bit}..{sig.start_bit + sig.bits - 1} ({sig.bits}-bit)"
+        if sig.enum_type is not None:
+            return f"{bits}, enum {sig.enum_type}"
+        unit = f" {sig.unit}" if sig.unit else ""
+        parts = [bits, f"[{cls.fmt_decimal(sig.minimum)}, {cls.fmt_decimal(sig.maximum)}]{unit}"]
+        if sig.resolution != 1:
+            parts.append(f"res {cls.fmt_decimal(sig.resolution)}")
+        if sig.offset != 0:
+            parts.append(f"offset {cls.fmt_decimal(sig.offset)}")
+        return ", ".join(parts)
+
+    @staticmethod
+    def intel_byte_chunks(start_bit: int, bits: int) -> list[tuple[int, int, int, int]]:
+        """Return (byte_idx, bit_in_byte, raw_shift, width) chunks for Intel (little-endian) bit layout."""
+        chunks: list[tuple[int, int, int, int]] = []
+        pos = start_bit
+        raw_shift = 0
+        remaining = bits
+        while remaining > 0:
+            byte_idx = pos // 8
+            bit_in_byte = pos % 8
+            width = min(8 - bit_in_byte, remaining)
+            chunks.append((byte_idx, bit_in_byte, raw_shift, width))
+            pos += width
+            raw_shift += width
+            remaining -= width
+        return chunks
+
+    @staticmethod
+    def validate_ieee754_double(sig: SignalIR) -> None:
+        """Check that a continuous signal fits IEEE-754 binary64 (C double / Python float)."""
+        if sig.discrete:
+            return
+        if sig.bits > 53:
+            raise SchemaError(
+                f"Continuous signal {sig.name!r} requires {sig.bits} bits (> 53-bit IEEE-754 precision)"
+            )
+        for val in (sig.minimum, sig.maximum, sig.offset, sig.resolution, sig.default):
+            if not math.isfinite(float(val)):
+                raise SchemaError(f"Continuous signal {sig.name!r} value {val} overflows IEEE-754 double")
+        if not math.isfinite(float(sig.maximum - sig.offset)):
+            raise SchemaError(f"Continuous signal {sig.name!r} span (max - offset) overflows IEEE-754 double")
+        if float(sig.resolution) <= 0.0:
+            raise SchemaError(f"Continuous signal {sig.name!r} resolution {sig.resolution} underflows IEEE-754 double")
+
+    @staticmethod
+    def msg_constant_names(msg: MessageIR, prefix: str = "") -> list[str]:
+        m = msg.name.upper()
+        names = [
+            f"{prefix}MSG_ID_{m}",
+            f"{prefix}MSG_LEN_{m}",
+            f"{prefix}MSG_PERIOD_MS_{m}",
+            f"{prefix}MSG_TX_BUS_MASK_{m}",
+        ]
+        if msg.e2e_checksum:
+            names.append(f"{prefix}MSG_CRC_SEED_{m}")
+        return names
+
+    @staticmethod
+    def sig_constant_names(sig: SignalIR, prefix: str = "") -> list[str]:
+        s = sig.name.upper()
+        names = [f"{prefix}SIG_MIA_MS_{s}"]
+        if sig.enum_type is None:
+            names.extend(
+                [
+                    f"{prefix}SIG_MIN_{s}",
+                    f"{prefix}SIG_MAX_{s}",
+                    f"{prefix}SIG_OFFSET_{s}",
+                    f"{prefix}SIG_RES_{s}",
+                    f"{prefix}SIG_RAW_MAX_{s}",
+                ]
+            )
+        return names
+
+    @staticmethod
+    def write_files(files: dict[str, str], out_dir: Path) -> list[Path]:
+        """Write generated {relative_path: content} files only when content changed."""
+        written: list[Path] = []
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for rel, content in files.items():
+            target = out_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists() or target.read_text(encoding="utf-8") != content:
+                target.write_text(content, encoding="utf-8")
+            written.append(target)
+        return written

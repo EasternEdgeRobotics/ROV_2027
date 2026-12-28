@@ -26,8 +26,8 @@ static void test_golden_pack_frontend(void) {
     node.tx.FRONTEND_led_1_brightness = 200u;
     node.tx.FRONTEND_led_2_brightness = 42u;
     eer_can_frame_t led_frame;
-    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_LED_CONTROL, &led_frame));
-    CHECK(led_frame.can_id == EER_MSG_ID_FRONTEND_LED_CONTROL);
+    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_LEDCONTROL, &led_frame));
+    CHECK(led_frame.can_id == EER_MSG_ID_FRONTEND_LEDCONTROL);
     CHECK(led_frame.len == 2u);
     CHECK(led_frame.data[0] == 0xC8u && led_frame.data[1] == 0x2Au);
 
@@ -39,8 +39,8 @@ static void test_golden_pack_frontend(void) {
     node.tx.FRONTEND_pilot_yaw = -1.0f;
     node.tx.FRONTEND_pilot_roll = 0.0f;
     eer_can_frame_t pilot_frame;
-    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_PILOT_INPUT, &pilot_frame));
-    CHECK(pilot_frame.can_id == EER_MSG_ID_FRONTEND_PILOT_INPUT);
+    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_PILOTINPUT, &pilot_frame));
+    CHECK(pilot_frame.can_id == EER_MSG_ID_FRONTEND_PILOTINPUT);
     CHECK(pilot_frame.len == 12u);
     const uint8_t expected_pilot[12] = {
         0x44u, 0x80u, 0xBBu, 0xDCu, 0x05u, 0xFAu, 0x00u, 0x00u, 0x7Du, 0x00u, 0x00u, 0x00u
@@ -51,7 +51,7 @@ static void test_golden_pack_frontend(void) {
     node.tx.FRONTEND_pilot_surge = (float)NAN;
     node.tx.FRONTEND_pilot_sway = -5.0f;
     node.tx.FRONTEND_pilot_heave = 5.0f;
-    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_PILOT_INPUT, &pilot_frame));
+    CHECK(eer_comms_tx_frame(&node, EER_TX_FRONTEND_PILOTINPUT, &pilot_frame));
     CHECK((pilot_frame.data[1] & 0x0Fu) == 1u);
     CHECK((pilot_frame.data[1] & 0xF0u) == 0x00u && pilot_frame.data[2] == 0x00u);
     CHECK(pilot_frame.data[3] == 0x00u && (pilot_frame.data[4] & 0x0Fu) == 0x00u);
@@ -64,7 +64,7 @@ static void test_golden_unpack_and_mia(void) {
 
     eer_can_frame_t pwr;
     memset(&pwr, 0, sizeof(pwr));
-    pwr.can_id = EER_MSG_ID_ROVCORE_POWER_TELEMETRY;
+    pwr.can_id = EER_MSG_ID_ROVCORE_POWERTELEMETRY;
     pwr.len = 8u;
     const uint8_t pwr_bytes[8] = {0xD9u, 0x52u, 0x9Au, 0x90u, 0x1Au, 0x00u, 0x00u, 0x00u};
     memcpy(pwr.data, pwr_bytes, 8u);
@@ -98,7 +98,7 @@ static void test_golden_unpack_and_mia(void) {
     // Gatewayed ESCBOARD_EscTelemetry (-2500 rpm -> 4c 1d) received on TETHER.
     eer_can_frame_t esc;
     memset(&esc, 0, sizeof(esc));
-    esc.can_id = EER_MSG_ID_ESCBOARD_ESC_TELEMETRY;
+    esc.can_id = EER_MSG_ID_ESCBOARD_ESCTELEMETRY;
     esc.len = 2u;
     esc.data[0] = 0x4Cu;
     esc.data[1] = 0x1Du;
@@ -118,7 +118,7 @@ static void test_golden_unpack_and_mia(void) {
     CHECK(!node.rx_mia.ESCBOARD_rpm);
 
     // Defensive NULL and out-of-range checks.
-    CHECK(!eer_comms_tx_frame(NULL, EER_TX_FRONTEND_LED_CONTROL, &esc));
+    CHECK(!eer_comms_tx_frame(NULL, EER_TX_FRONTEND_LEDCONTROL, &esc));
     CHECK(!eer_comms_tx_frame(&node, EER_TX_MSG_COUNT, &esc));
     CHECK(!eer_comms_rx_frame(NULL, EER_BUS_TETHER, &esc, 700u));
     eer_comms_eval_mia(NULL, 700u);

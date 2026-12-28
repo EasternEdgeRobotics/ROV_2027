@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -60,13 +59,6 @@ class RoutingGraph:
     edges: tuple[GraphEdge, ...]
 
 
-def _fmt_dec(d: Decimal) -> str:
-    norm = d.normalize()
-    if norm == 0:
-        return "0"
-    return format(norm, "f")
-
-
 def _e2e_summary(msg: MessageIR) -> str:
     if msg.e2e_checksum and msg.e2e_counter:
         return f"CRC-8 (0x{msg.checksum_seed:02X}) + 4-bit Counter"
@@ -85,7 +77,7 @@ def _sig_default_display(sig: SignalIR, net: NetworkIR) -> str:
             return f"{member} ({int(sig.default)})"
     if sig.discrete and int(sig.minimum) == 0 and int(sig.maximum) == 1:
         return "true" if int(sig.default) != 0 else "false"
-    return _fmt_dec(sig.default)
+    return Emitter.fmt_decimal(sig.default)
 
 
 def _sig_kind(sig: SignalIR) -> str:
@@ -306,7 +298,7 @@ class HtmlEmitter(Emitter):
             trim_blocks=True,
             lstrip_blocks=True,
         )
-        env.filters["dec"] = _fmt_dec
+        env.filters["dec"] = Emitter.fmt_decimal
         env.filters["hex_id"] = lambda cid: f"0x{cid:03X}"
 
         nav = {
@@ -483,9 +475,9 @@ class HtmlEmitter(Emitter):
                         "start_bit": sig.start_bit,
                         "end_bit": sig.start_bit + sig.bits - 1,
                         "bits": sig.bits,
-                        "range": f"[{_fmt_dec(sig.minimum)}, {_fmt_dec(sig.maximum)}]",
-                        "res": _fmt_dec(sig.resolution),
-                        "offset": _fmt_dec(sig.offset),
+                        "range": f"[{Emitter.fmt_decimal(sig.minimum)}, {Emitter.fmt_decimal(sig.maximum)}]",
+                        "res": Emitter.fmt_decimal(sig.resolution),
+                        "offset": Emitter.fmt_decimal(sig.offset),
                         "default": _sig_default_display(sig, net),
                         "unit": sig.unit if sig.unit else "-",
                         "mia": f"{sig.mia_ms} ms",
