@@ -1,0 +1,47 @@
+{
+    "vectors": [
+        {
+            "message": "FRONTEND_LedControl",
+            "can_id": 256,
+            "length_bytes": 2,
+            "values": {
+                "FRONTEND_led_1_brightness": 200,
+                "FRONTEND_led_2_brightness": 42
+            },
+            "payload_hex": "c82a"
+        },
+        {
+            "message": "FRONTEND_PilotInput",
+            "can_id": 257,
+            "length_bytes": 12,
+            "values": {
+                "FRONTEND_pilot_surge": 0.5,
+                "FRONTEND_pilot_sway": -0.25,
+                "FRONTEND_pilot_heave": 1.0,
+                "FRONTEND_pilot_yaw": -1.0,
+                "FRONTEND_pilot_roll": 0.0
+            },
+            "payload_hex": "4480bbdc05fa00007d000000"
+        },
+        {
+            "message": "ROVCORE_PowerTelemetry",
+            "can_id": 512,
+            "length_bytes": 8,
+            "values": {
+                "ROVCORE_bus_voltage": 48.25,
+                "ROVCORE_bus_current": 12.34,
+                "ROVCORE_depth": 3.5
+            },
+            "payload_hex": "d9529a901a000000"
+        },
+        {
+            "message": "ESCBOARD_EscTelemetry",
+            "can_id": 768,
+            "length_bytes": 2,
+            "values": {
+                "ESCBOARD_rpm": -2500
+            },
+            "payload_hex": "4c1d"
+        }
+    ]
+}

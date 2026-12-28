@@ -1,0 +1,152 @@
+{% extends "base.html.j2" %}
+{% block title %}{{ msg.name }} ({{ msg.can_id|hex_id }}) - EER Comms{% endblock %}
+
+{% block content %}
+<div class="page-eyebrow">Message</div>
+<h1 class="h5 mb-2 mono">{{ msg.name }}</h1>
+
+<div class="meta-strip">
+    <div class="meta-item"><div class="meta-label">CAN ID</div><div class="meta-value mono">{{ msg.can_id|hex_id }} ({{ msg.can_id }})</div></div>
+    <div class="meta-item"><div class="meta-label">TX Node</div><div class="meta-value mono"><a href="../nodes/{{ msg.tx_node|lower }}.html">{{ msg.tx_node }}</a></div></div>
+    <div class="meta-item">
+        <div class="meta-label">Buses</div>
+        <div class="meta-value mono">
+            {% for b in msg.buses %}<a href="../buses/{{ b|lower }}.html">{{ b }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+        </div>
+    </div>
+    <div class="meta-item"><div class="meta-label">DLC</div><div class="meta-value mono">{{ msg.length_bytes }} bytes ({{ msg.length_bytes * 8 }} bits)</div></div>
+    <div class="meta-item"><div class="meta-label">Period</div><div class="meta-value mono">{{ msg.period_ms }} ms</div></div>
+    <div class="meta-item"><div class="meta-label">E2E Protection</div><div class="meta-value mono">{{ e2e_summary }}</div></div>
+</div>
+
+<h2 class="h6 mt-3">Routing Graph</h2>
+<div class="graph-box mb-3">
+<svg class="routing-svg" width="{{ routing_graph.width }}" height="{{ routing_graph.height }}" viewBox="0 0 {{ routing_graph.width }} {{ routing_graph.height }}">
+    <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#495057"/>
+        </marker>
+    </defs>
+    {% for e in routing_graph.edges %}
+    <line x1="{{ e.x1 }}" y1="{{ e.y1 }}" x2="{{ e.x2 }}" y2="{{ e.y2 }}" stroke="#495057" stroke-width="1.5" marker-end="url(#arrow)"/>
+    {% endfor %}
+    {% for b in routing_graph.boxes %}
+    <a href="{{ b.href }}">
+        <rect class="graph-{{ b.kind }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="2"/>
+        <text class="graph-label" x="{{ b.x + b.w // 2 }}" y="{{ b.y + 17 }}">{{ b.label }}</text>
+        <text class="graph-sub" x="{{ b.x + b.w // 2 }}" y="{{ b.y + 31 }}">{{ b.sublabel }}</text>
+    </a>
+    {% endfor %}
+</svg>
+</div>
+
+<h2 class="h6 mt-3">Bit Layout</h2>
+<div class="table-responsive mb-3">
+<table class="bit-grid">
+    <thead>
+        <tr>
+            <th class="byte-col">Byte (Bits)</th>
+            <th>Bit 7</th>
+            <th>Bit 6</th>
+            <th>Bit 5</th>
+            <th>Bit 4</th>
+            <th>Bit 3</th>
+            <th>Bit 2</th>
+            <th>Bit 1</th>
+            <th>Bit 0</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in bit_rows %}
+        <tr>
+            <th class="byte-col">B{{ row.byte_idx }} ({{ row.bit_start }}..{{ row.bit_end }})</th>
+            {% for cell in row.cells %}
+                {% if cell.kind == "unused" %}
+                <td colspan="{{ cell.colspan }}" class="bit-cell-unused" title="Unused bits {{ cell.global_range }}">-</td>
+                {% elif cell.kind == "e2e-crc" %}
+                <td colspan="{{ cell.colspan }}" data-sig="{{ cell.anchor }}" class="bit-cell-signal bit-cell-e2e-crc" title="{{ cell.label }} {{ cell.bit_slice }} (bits {{ cell.global_range }})">
+                    <a href="#{{ cell.anchor }}">{{ cell.label }}<span class="bit-slice">{{ cell.bit_slice }}</span></a>
+                </td>
+                {% elif cell.kind == "e2e-ctr" %}
+                <td colspan="{{ cell.colspan }}" data-sig="{{ cell.anchor }}" class="bit-cell-signal bit-cell-e2e-ctr" title="{{ cell.label }} {{ cell.bit_slice }} (bits {{ cell.global_range }})">
+                    <a href="#{{ cell.anchor }}">{{ cell.label }}<span class="bit-slice">{{ cell.bit_slice }}</span></a>
+                </td>
+                {% else %}
+                <td colspan="{{ cell.colspan }}" data-sig="{{ cell.anchor }}" class="bit-cell-signal sig-c{{ cell.color_idx }}" title="{{ cell.label }} {{ cell.bit_slice }} (bits {{ cell.global_range }})">
+                    <a href="#{{ cell.anchor }}">{{ cell.label }}<span class="bit-slice">{{ cell.bit_slice }}</span></a>
+                </td>
+                {% endif %}
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<h2 class="h6 mt-3">Signals</h2>
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>Signal</th>
+            <th>Type</th>
+            <th>Bits</th>
+            <th class="text-end">Width</th>
+            <th>Range</th>
+            <th class="text-end">Res</th>
+            <th class="text-end">Offset</th>
+            <th>Default</th>
+            <th>Unit</th>
+            <th class="text-end">MIA</th>
+            <th>RX Nodes</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in sig_rows %}
+        <tr id="sig-{{ r.name }}" class="sig-row {{ r.swatch_class }}">
+            <td class="mono"><span class="sig-swatch {{ r.swatch_class }}"></span><a class="sig-row-link" href="#sig-{{ r.name }}">{{ r.name }}</a></td>
+            <td class="mono">
+                {% if r.enum_type %}<a href="../enums.html#enum-{{ r.enum_type }}">{{ r.kind }}</a>{% else %}{{ r.kind }}{% endif %}
+            </td>
+            <td class="mono">{{ r.start_bit }}..{{ r.end_bit }}</td>
+            <td class="mono text-end">{{ r.bits }} b</td>
+            <td class="mono">{{ r.range }}</td>
+            <td class="mono text-end">{{ r.res }}</td>
+            <td class="mono text-end">{{ r.offset }}</td>
+            <td class="mono">{{ r.default }}</td>
+            <td class="mono">{{ r.unit }}</td>
+            <td class="mono text-end">{{ r.mia }}</td>
+            <td class="mono">
+                {% if r.rx_nodes %}
+                    {% for rx in r.rx_nodes %}<a href="../nodes/{{ rx|lower }}.html">{{ rx }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+                {% else %}-{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<script>
+(function () {
+    function highlightFromHash() {
+        document.querySelectorAll(".sig-selected").forEach(function (el) {
+            el.classList.remove("sig-selected");
+        });
+        var id = location.hash ? location.hash.slice(1) : "";
+        if (!id || id.indexOf("sig-") !== 0) {
+            return;
+        }
+        var row = document.getElementById(id);
+        if (row) {
+            row.classList.add("sig-selected");
+        }
+        document.querySelectorAll('.bit-grid td[data-sig="' + CSS.escape(id) + '"]').forEach(function (cell) {
+            cell.classList.add("sig-selected");
+        });
+    }
+    window.addEventListener("hashchange", highlightFromHash);
+    document.addEventListener("DOMContentLoaded", highlightFromHash);
+})();
+</script>
+{% endblock %}

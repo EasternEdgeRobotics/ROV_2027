@@ -1,0 +1,189 @@
+{% extends "base.html.j2" %}
+{% block title %}Node {{ node.name }} - EER Comms{% endblock %}
+
+{% block content %}
+<div class="page-eyebrow">Node</div>
+<h1 class="h5 mb-2 mono">{{ node.name }}</h1>
+
+<div class="meta-strip">
+    <div class="meta-item">
+        <div class="meta-label">Connected Buses</div>
+        <div class="meta-value mono">
+            {% for b in node.buses %}<a href="../buses/{{ b|lower }}.html">{{ b }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+        </div>
+    </div>
+    <div class="meta-item"><div class="meta-label">TX Messages</div><div class="meta-value mono">{{ tx_msgs|length }}</div></div>
+    <div class="meta-item"><div class="meta-label">RX Messages</div><div class="meta-value mono">{{ rx_msg_rows|length }}</div></div>
+    <div class="meta-item"><div class="meta-label">TX Signals</div><div class="meta-value mono">{{ tx_rows|length }}</div></div>
+    <div class="meta-item"><div class="meta-label">RX Signals</div><div class="meta-value mono">{{ rx_rows|length }}</div></div>
+    <div class="meta-item"><div class="meta-label">Gateway Routes</div><div class="meta-value mono">{{ gw_rows|length }}</div></div>
+</div>
+
+<h2 class="h6 mt-3">TX Messages</h2>
+{% if tx_msgs %}
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Message</th>
+            <th>TX Buses</th>
+            <th class="text-end">DLC</th>
+            <th class="text-end">Period</th>
+            <th class="text-end">Signals</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for msg in tx_msgs %}
+        <tr>
+            <td class="mono">{{ msg.can_id|hex_id }}</td>
+            <td class="mono"><a href="../messages/{{ msg.name|lower }}.html">{{ msg.name }}</a></td>
+            <td class="mono">
+                {% for b in msg.tx_buses %}<a href="../buses/{{ b|lower }}.html">{{ b }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+            </td>
+            <td class="mono text-end">{{ msg.length_bytes }} B</td>
+            <td class="mono text-end">{{ msg.period_ms }} ms</td>
+            <td class="mono text-end">{{ msg.signals|length }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-muted">This node transmits no messages.</p>
+{% endif %}
+
+<h2 class="h6 mt-3">RX Messages</h2>
+{% if rx_msg_rows %}
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Message</th>
+            <th>TX Node</th>
+            <th>Origin Bus</th>
+            <th class="text-end">DLC</th>
+            <th class="text-end">Period</th>
+            <th class="text-end">RX Signals</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in rx_msg_rows %}
+        <tr>
+            <td class="mono">{{ r.msg.can_id|hex_id }}</td>
+            <td class="mono"><a href="../messages/{{ r.msg.name|lower }}.html">{{ r.msg.name }}</a></td>
+            <td class="mono"><a href="{{ r.msg.tx_node|lower }}.html">{{ r.msg.tx_node }}</a></td>
+            <td class="mono"><a href="../buses/{{ r.origin_bus|lower }}.html">{{ r.origin_bus }}</a></td>
+            <td class="mono text-end">{{ r.msg.length_bytes }} B</td>
+            <td class="mono text-end">{{ r.msg.period_ms }} ms</td>
+            <td class="mono text-end">{{ r.rx_count }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-muted">This node receives no messages.</p>
+{% endif %}
+
+<h2 class="h6 mt-3">TX Signals</h2>
+{% if tx_rows %}
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>Signal</th>
+            <th>Message</th>
+            <th>Type</th>
+            <th>Default</th>
+            <th>RX Nodes</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in tx_rows %}
+        <tr>
+            <td class="mono"><a href="../messages/{{ r.msg.name|lower }}.html#sig-{{ r.sig.name }}">{{ r.sig.name }}</a></td>
+            <td class="mono"><a href="../messages/{{ r.msg.name|lower }}.html">{{ r.msg.name }}</a></td>
+            <td class="mono">
+                {% if r.sig.enum_type %}<a href="../enums.html#enum-{{ r.sig.enum_type }}">{{ r.kind }}</a>{% else %}{{ r.kind }}{% endif %}
+            </td>
+            <td class="mono">{{ r.default }}{% if r.sig.unit %} {{ r.sig.unit }}{% endif %}</td>
+            <td class="mono">
+                {% if r.sig.rx_nodes %}
+                    {% for rx in r.sig.rx_nodes %}<a href="{{ rx|lower }}.html">{{ rx }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+                {% else %}-{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-muted">This node transmits no signals.</p>
+{% endif %}
+
+<h2 class="h6 mt-3">RX Signals</h2>
+{% if rx_rows %}
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>Signal</th>
+            <th>Message</th>
+            <th>Origin Bus</th>
+            <th>Type</th>
+            <th>Default</th>
+            <th class="text-end">MIA Timeout</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in rx_rows %}
+        <tr>
+            <td class="mono"><a href="../messages/{{ r.msg.name|lower }}.html#sig-{{ r.sig.name }}">{{ r.sig.name }}</a></td>
+            <td class="mono"><a href="../messages/{{ r.msg.name|lower }}.html">{{ r.msg.name }}</a></td>
+            <td class="mono"><a href="../buses/{{ r.arrival_bus|lower }}.html">{{ r.arrival_bus }}</a></td>
+            <td class="mono">
+                {% if r.sig.enum_type %}<a href="../enums.html#enum-{{ r.sig.enum_type }}">{{ r.kind }}</a>{% else %}{{ r.kind }}{% endif %}
+            </td>
+            <td class="mono">{{ r.default }}{% if r.sig.unit %} {{ r.sig.unit }}{% endif %}</td>
+            <td class="mono text-end">{{ r.sig.mia_ms }} ms</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-muted">This node receives no signals.</p>
+{% endif %}
+
+<h2 class="h6 mt-3">Gateway Routing Table</h2>
+{% if gw_rows %}
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>Source Bus</th>
+            <th>CAN ID</th>
+            <th>Message</th>
+            <th>Destination Buses</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for g in gw_rows %}
+        <tr>
+            <td class="mono"><a href="../buses/{{ g.src_bus|lower }}.html">{{ g.src_bus }}</a></td>
+            <td class="mono">{{ g.msg.can_id|hex_id }}</td>
+            <td class="mono"><a href="../messages/{{ g.msg.name|lower }}.html">{{ g.msg.name }}</a></td>
+            <td class="mono">
+                {% for d in g.dst_buses %}<a href="../buses/{{ d|lower }}.html">{{ d }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-muted">No messages are gatewayed through this node.</p>
+{% endif %}
+{% endblock %}

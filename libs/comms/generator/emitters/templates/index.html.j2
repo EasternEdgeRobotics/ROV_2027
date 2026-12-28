@@ -1,0 +1,102 @@
+{% extends "base.html.j2" %}
+{% block title %}Network Overview - EER Comms{% endblock %}
+
+{% block content %}
+<h1 class="h5 mb-2">Network Overview</h1>
+
+<div class="meta-strip">
+    <div class="meta-item"><div class="meta-label">Buses</div><div class="meta-value mono">{{ net.buses|length }}</div></div>
+    <div class="meta-item"><div class="meta-label">Nodes</div><div class="meta-value mono">{{ net.nodes|length }}</div></div>
+    <div class="meta-item"><div class="meta-label">Messages</div><div class="meta-value mono">{{ net.messages|length }}</div></div>
+    <div class="meta-item"><div class="meta-label">Signals</div><div class="meta-value mono">{{ total_signals }}</div></div>
+    <div class="meta-item"><div class="meta-label">Enums</div><div class="meta-value mono">{{ net.enums|length }}</div></div>
+</div>
+
+<h2 class="h6 mt-3">Buses</h2>
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>Bus</th>
+            <th>Transport</th>
+            <th>Endpoint</th>
+            <th class="text-end">Max Frame</th>
+            <th class="text-end">Messages</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for bus in net.buses.values() %}
+        <tr>
+            <td class="mono"><a href="buses/{{ bus.name|lower }}.html">{{ bus.name }}</a></td>
+            <td class="mono">{{ bus.transport }}</td>
+            <td class="mono">{% if bus.multicast_group %}{{ bus.multicast_group }}:{{ bus.port }}{% else %}-{% endif %}</td>
+            <td class="mono text-end">{{ bus.max_frame_bytes }} B</td>
+            <td class="mono text-end">{{ bus_msg_counts[bus.name] }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<h2 class="h6 mt-3">Nodes</h2>
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>Node</th>
+            <th>Buses</th>
+            <th class="text-end">TX Msgs</th>
+            <th class="text-end">RX Msgs</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for node in net.nodes.values() %}
+        <tr>
+            <td class="mono"><a href="nodes/{{ node.name|lower }}.html">{{ node.name }}</a></td>
+            <td class="mono">
+                {% for b in node.buses %}
+                <a href="buses/{{ b|lower }}.html">{{ b }}</a>{% if not loop.last %}, {% endif %}
+                {% endfor %}
+            </td>
+            <td class="mono text-end">{{ node_stats[node.name][0] }}</td>
+            <td class="mono text-end">{{ node_stats[node.name][1] }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<h2 class="h6 mt-3">All Messages</h2>
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-hover dense-table">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Message</th>
+            <th>TX Node</th>
+            <th>Buses</th>
+            <th class="text-end">DLC</th>
+            <th class="text-end">Period</th>
+            <th class="text-end">Signals</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for msg in net.messages %}
+        <tr>
+            <td class="mono">{{ msg.can_id|hex_id }}</td>
+            <td class="mono"><a href="messages/{{ msg.name|lower }}.html">{{ msg.name }}</a></td>
+            <td class="mono"><a href="nodes/{{ msg.tx_node|lower }}.html">{{ msg.tx_node }}</a></td>
+            <td class="mono">
+                {% for b in msg.buses %}
+                <a href="buses/{{ b|lower }}.html">{{ b }}</a>{% if not loop.last %}, {% endif %}
+                {% endfor %}
+            </td>
+            <td class="mono text-end">{{ msg.length_bytes }} B</td>
+            <td class="mono text-end">{{ msg.period_ms }} ms</td>
+            <td class="mono text-end">{{ msg.signals|length }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}
