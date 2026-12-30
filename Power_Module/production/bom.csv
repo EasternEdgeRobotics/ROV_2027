@@ -1,0 +1,8 @@
+﻿Designator,Footprint,Quantity,Value,LCSC Part #
+"C2, C8",CP_Elec_10x14.3,2,220u,
+"C3, C6",2220,2,22u,
+"C5, C7",Panasonic_EEHZV_8x10.2_HandSolder,2,220u,
+"J1, J2, J3, J4",AMT0440008DB0000G,4,Screw_Terminal_01x01,
+"R1, R3",0603,2,~,
+R2,0603,1,1.37k,
+U1,TDK_Lambda_i7A_12Pin,1,I7A4W060A033V-0C0-R,
